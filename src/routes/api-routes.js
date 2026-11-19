@@ -120,3 +120,45 @@ router.get('/api/bookings', requireBookingAdmin, getAllBookingsHandler);
  * ========================================================================= */
 
 export default router;
+
+/**
+ * @openapi
+ * /api/trips:
+ *   get:
+ *     tags:
+ *       - Trips
+ *     summary: Get all trips
+ *     responses:
+ *       200:
+ *         description: List of trips
+ *   post:
+ *     tags:
+ *       - Trips
+ *     summary: Create a new trip
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *     responses:
+ *       201:
+ *         description: Trip created
+ *
+ * /api/trips/{id}:
+ *   get:
+ *     tags:
+ *       - Trips
+ *     summary: Get one trip by ID
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Trip details
+ *       404:
+ *         description: Trip not found
+ */
