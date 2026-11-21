@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getAllTrains, getTrainById } from '../controllers/trains.js';
+import { getAllTrips, getTripById, createTrip } from '../controllers/trips.js';
 import { getAllBookingsHandler } from '../controllers/bookings.js';
 import { requireBookingAdmin } from '../middleware/requireBookingAdmin.js';
 /**
@@ -66,6 +67,54 @@ router.get('/api/trains/:id', getTrainById);
  * /api/trips, /api/trips/{id}
  * ========================================================================= */
 
+/**
+ * @openapi
+ * /api/trips:
+ *   get:
+ *     tags:
+ *       - Trips
+ *     summary: Get all trips
+ *     responses:
+ *       200:
+ *         description: List of trips
+ *   post:
+ *     tags:
+ *       - Trips
+ *     summary: Create a new trip
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *     responses:
+ *       201:
+ *         description: Trip created
+ */
+router.get('/api/trips', getAllTrips);
+router.post('/api/trips', createTrip);
+
+/**
+ * @openapi
+ * /api/trips/{id}:
+ *   get:
+ *     tags:
+ *       - Trips
+ *     summary: Get one trip by ID
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Trip details
+ *       404:
+ *         description: Trip not found
+ */
+router.get('/api/trips/:id', getTripById);
+
 /* =========================================================================
  * Feature Set 2: Schedules
  * /api/trips/{id}/schedules, /api/trips/{id}/schedules?month={month}
@@ -121,44 +170,44 @@ router.get('/api/bookings', requireBookingAdmin, getAllBookingsHandler);
 
 export default router;
 
+
 /**
  * @openapi
  * /api/trips:
  *   get:
+ *     summary: Get all trips
  *     tags:
  *       - Trips
- *     summary: Get all trips
  *     responses:
  *       200:
  *         description: List of trips
- *   post:
- *     tags:
- *       - Trips
- *     summary: Create a new trip
- *     requestBody:
- *       required: true
- *       content:
- *         application/json:
- *           schema:
- *             type: object
- *     responses:
- *       201:
- *         description: Trip created
- *
+ *       500:
+ *         description: Internal server error
+ */
+router.get('/trips', getAllTrips);
+
+/**
+ * @openapi
  * /api/trips/{id}:
  *   get:
+ *     summary: Get a single trip by ID
  *     tags:
  *       - Trips
- *     summary: Get one trip by ID
  *     parameters:
  *       - in: path
  *         name: id
  *         required: true
  *         schema:
  *           type: string
+ *         description: MongoDB ObjectId of the trip
  *     responses:
  *       200:
  *         description: Trip details
+ *       400:
+ *         description: Invalid trip id
  *       404:
  *         description: Trip not found
+ *       500:
+ *         description: Internal server error
  */
+router.get('/trips/:id', getTripById);
