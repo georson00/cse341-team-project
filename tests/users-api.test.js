@@ -219,6 +219,121 @@ describe('GET /api/users pagination', () => {
   });
 });
 
+describe('GET /api/users role filter and keyword search', () => {
+  async function seedPeople() {
+    const admin = await signInAdmin(); // boss / boss@example.com / Big Boss
+    await addCustomer('mei.tanaka', 'Mei Tanaka');
+    await addCustomer('kenji', 'Kenji Tanaka-Smith');
+    await addCustomer('sora', 'Sora Ito');
+    await addCustomer('p.lus', 'Plus Person');
+    return admin;
+  }
+
+  const names = (response) => response.body.users.map((user) => user.username);
+
+  test('filters by role and reports the filter in meta', async () => {
+    const admin = await seedPeople();
+
+    const response = await admin.get('/api/users?role=admin');
+
+    expect(names(response)).toEqual(['boss']);
+    expect(response.body.meta).toMatchObject({
+      totalItems: 1,
+      filters: { role: 'admin', q: null }
+    });
+  });
+
+  test('searches display name, username and email, ignoring case', async () => {
+    const admin = await seedPeople();
+
+    const byName = await admin.get('/api/users?q=TANAKA');
+    const byUsername = await admin.get('/api/users?q=sor');
+    const byEmail = await admin.get('/api/users?q=boss@example');
+
+    expect(names(byName)).toEqual(['kenji', 'mei.tanaka']);
+    expect(names(byUsername)).toEqual(['sora']);
+    expect(names(byEmail)).toEqual(['boss']);
+    expect(byName.body.meta.filters).toEqual({ role: null, q: 'TANAKA' });
+  });
+
+  test('role and keyword combine', async () => {
+    const admin = await seedPeople();
+
+    const both = await admin.get('/api/users?role=customer&q=tanaka');
+    const none = await admin.get('/api/users?role=admin&q=tanaka');
+
+    expect(names(both)).toEqual(['kenji', 'mei.tanaka']);
+    expect(names(none)).toEqual([]);
+  });
+
+  test('search results are paginated, and totals describe the filtered list', async () => {
+    const admin = await seedPeople();
+
+    const first = await admin.get('/api/users?q=tanaka&limit=1');
+    const second = await admin.get('/api/users?q=tanaka&limit=1&page=2');
+
+    expect(names(first)).toEqual(['kenji']);
+    expect(names(second)).toEqual(['mei.tanaka']);
+    expect(first.body.meta).toMatchObject({ totalItems: 2, totalPages: 2, hasNextPage: true });
+    expect(second.body.meta).toMatchObject({ hasNextPage: false, hasPrevPage: true });
+  });
+
+  test('special characters are searched literally, not as a pattern', async () => {
+    const admin = await seedPeople();
+
+    const dot = await admin.get('/api/users?q=p.lus');
+    const wildcard = await admin.get('/api/users?q=.*');
+    const bracket = await admin.get('/api/users?q=(');
+
+    expect(names(dot)).toEqual(['p.lus']);
+    expect(names(wildcard)).toEqual([]);
+    expect(names(bracket)).toEqual([]);
+    expect(bracket.status).toBe(200);
+  });
+
+  test('a blank keyword means no search', async () => {
+    const admin = await seedPeople();
+
+    const response = await admin.get('/api/users?q=%20%20');
+
+    expect(response.body.meta.totalItems).toBe(5);
+    expect(response.body.meta.filters.q).toBeNull();
+  });
+
+  test('a search with no matches returns an empty list with metadata', async () => {
+    const admin = await seedPeople();
+
+    const response = await admin.get('/api/users?q=nobody-here');
+
+    expect(response.status).toBe(200);
+    expect(response.body.users).toEqual([]);
+    expect(response.body.meta).toMatchObject({ totalItems: 0, totalPages: 0 });
+  });
+
+  test('a customer searching still only sees their own account', async () => {
+    const customer = await signInCustomer();
+    await addCustomer('jane-clone', 'Jane Clone');
+
+    const response = await customer.get('/api/users?q=jane');
+
+    expect(names(response)).toEqual(['jsmith']);
+  });
+
+  test.each([
+    ['role=superuser', 'role'],
+    ['role=ADMIN', 'role'],
+    ['q=a&q=b', 'q'],
+    [`q=${'x'.repeat(101)}`, 'q']
+  ])('rejects ?%s with 400', async (query, field) => {
+    const admin = await signInAdmin();
+
+    const response = await admin.get(`/api/users?${query}`);
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toContain(field);
+  });
+});
+
 describe('PUT /api/users/:id', () => {
   test('signed-out requests get 401', async () => {
     const id = await addCustomer('target');

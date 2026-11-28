@@ -40,7 +40,7 @@ export function usersAdminPage(req, res) {
 // GET /api/users: one page of users. Admins page through every user, everyone else
 // only ever gets their own account.
 export async function getUsers(req, res) {
-  const { errors, values } = parseUserListQuery(req.query);
+  const { errors, values } = parseUserListQuery(req.query, Object.values(ROLE_NAMES));
 
   if (errors.length > 0) {
     return res.status(400).json({ message: errors.join(' '), errors });
@@ -62,7 +62,9 @@ export async function getUsers(req, res) {
         hasNextPage: values.page * values.limit < totalItems,
         hasPrevPage: values.page > 1,
         sort: values.sort,
-        order: values.order
+        order: values.order,
+        // The filters that were applied (null when not used), so the client can show them.
+        filters: { role: values.role, q: values.q }
       }
     });
   } catch (error) {

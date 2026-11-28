@@ -114,13 +114,15 @@ router.get('/api/auth/me', requireApiLogin, getCurrentUser);
  * @openapi
  * /api/users:
  *   get:
- *     summary: List users, one page at a time
+ *     summary: List users (paginated, with role filter and keyword search)
  *     description: >
  *       Sign in first. Admins get one page of all users (10 per page by
  *       default, sorted by username). Everyone else gets only their own
- *       account. The response includes metadata about the query. Password
- *       hashes are never returned. Asking for a page past the last one returns
- *       an empty users list with the same metadata.
+ *       account. The role filter and keyword search can be combined and the
+ *       results are still paginated. The response includes metadata about the
+ *       query, including the filters that were applied. Password hashes are
+ *       never returned. Asking for a page past the last one returns an empty
+ *       users list with the same metadata.
  *     tags: [Users]
  *     security:
  *       - SessionCookie: []
@@ -154,6 +156,20 @@ router.get('/api/auth/me', requireApiLogin, getCurrentUser);
  *           type: string
  *           enum: [asc, desc]
  *           default: asc
+ *       - in: query
+ *         name: role
+ *         description: Only include users with this role.
+ *         schema:
+ *           type: string
+ *           enum: [customer, admin]
+ *       - in: query
+ *         name: q
+ *         description: >
+ *           Keyword search. Case-insensitive partial match on display name,
+ *           username and email. Blank means no search. Up to 100 characters.
+ *         schema:
+ *           type: string
+ *           maxLength: 100
  *     responses:
  *       200:
  *         description: One page of users plus query metadata.
@@ -193,13 +209,25 @@ router.get('/api/auth/me', requireApiLogin, getCurrentUser);
  *                     order:
  *                       type: string
  *                       example: asc
+ *                     filters:
+ *                       type: object
+ *                       description: The filters that were applied (null when not used).
+ *                       properties:
+ *                         role:
+ *                           type: string
+ *                           nullable: true
+ *                           example: customer
+ *                         q:
+ *                           type: string
+ *                           nullable: true
+ *                           example: tanaka
  *       400:
  *         description: A query parameter is invalid.
  *         content:
  *           application/json:
  *             example:
- *               message: limit must be a whole number from 1 to 50.
- *               errors: [limit must be a whole number from 1 to 50.]
+ *               message: "role must be one of: customer, admin."
+ *               errors: ["role must be one of: customer, admin."]
  *       401:
  *         description: Not signed in.
  *         content:

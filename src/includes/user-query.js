@@ -8,6 +8,7 @@ export const DEFAULT_LIMIT = 10;
 export const MAX_LIMIT = 50;
 export const SORT_FIELDS = ['username', 'displayName', 'email', 'createdAt'];
 export const SORT_ORDERS = ['asc', 'desc'];
+export const MAX_KEYWORD_LENGTH = 100;
 
 const WHOLE_NUMBER = /^\d+$/;
 
@@ -50,11 +51,33 @@ function readChoice(raw, { name, choices, fallback, errors }) {
   return raw;
 }
 
+// Reads the keyword search text. Missing, blank or whitespace-only means "no search" (null).
+function readKeyword(raw, { name, maxLength, errors }) {
+  if (raw === undefined) {
+    return null;
+  }
+
+  // Must be plain text: this rejects repeated params and objects like ?q[$ne]=x.
+  if (typeof raw !== 'string' || raw.trim().length > maxLength) {
+    errors.push(`${name} must be text of ${maxLength} characters or fewer.`);
+    return null;
+  }
+
+  return raw.trim() || null;
+}
+
+// Turns special regular-expression characters into plain text, so a search for "(" or ".*"
+// is looked up literally instead of being run as a pattern.
+export function escapeRegex(text) {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 /**
  * @param {object} query - req.query
- * @returns {{ errors: string[], values: { page: number, limit: number, sort: string, order: string } }}
+ * @param {string[]} allowedRoles - role names the role filter accepts
+ * @returns {{ errors: string[], values: { page: number, limit: number, sort: string, order: string, role: string|null, q: string|null } }}
  */
-export function parseUserListQuery(query = {}) {
+export function parseUserListQuery(query = {}, allowedRoles = []) {
   const errors = [];
 
   const values = {
@@ -67,7 +90,9 @@ export function parseUserListQuery(query = {}) {
       errors
     }),
     sort: readChoice(query.sort, { name: 'sort', choices: SORT_FIELDS, fallback: 'username', errors }),
-    order: readChoice(query.order, { name: 'order', choices: SORT_ORDERS, fallback: 'asc', errors })
+    order: readChoice(query.order, { name: 'order', choices: SORT_ORDERS, fallback: 'asc', errors }),
+    role: readChoice(query.role, { name: 'role', choices: allowedRoles, fallback: null, errors }),
+    q: readKeyword(query.q, { name: 'q', maxLength: MAX_KEYWORD_LENGTH, errors })
   };
 
   return { errors, values };

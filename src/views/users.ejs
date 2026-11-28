@@ -11,6 +11,24 @@
     <p>Here is your account. You can edit or delete it.</p>
     <% } %>
 
+    <% if (user.role === 'admin') { %>
+    <form id="users-filter" class="users-filter" role="search">
+        <label for="users-search">Search</label>
+        <input id="users-search" name="q" type="search" maxlength="100"
+               placeholder="Name, username or email">
+
+        <label for="users-role">Role</label>
+        <select id="users-role" name="role">
+            <option value="">All roles</option>
+            <option value="customer">Customer</option>
+            <option value="admin">Admin</option>
+        </select>
+
+        <button type="submit">Search</button>
+        <button type="button" id="users-clear">Clear</button>
+    </form>
+    <% } %>
+
     <p id="users-status" role="status" aria-live="polite">Loading users...</p>
 
     <div class="users-table-wrap">

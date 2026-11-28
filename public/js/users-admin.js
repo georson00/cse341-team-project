@@ -10,6 +10,11 @@ const prevButton = document.querySelector('#users-prev');
 const nextButton = document.querySelector('#users-next');
 const pageInfoEl = document.querySelector('#users-page-info');
 
+const filterForm = document.querySelector('#users-filter'); // only on the admin view
+const searchInput = document.querySelector('#users-search');
+const roleSelect = document.querySelector('#users-role');
+const clearButton = document.querySelector('#users-clear');
+
 const PAGE_SIZE = 10;
 
 const currentUserId = container.dataset.currentUserId;
@@ -18,7 +23,7 @@ const isAdmin = container.dataset.isAdmin === 'true';
 let users = [];
 
 // Which page of users is showing.
-const state = { page: 1 };
+const state = { page: 1, q: '', role: '' };
 
 // Only the newest request is allowed to update the page, so a slow, old response can't overwrite it.
 let latestRequest = 0;
@@ -181,6 +186,13 @@ async function loadUsers(successMessage = '') {
     limit: String(PAGE_SIZE),
     sort: 'username'
   });
+  // Only send filters that are in use.
+  if (state.q) {
+    params.set('q', state.q);
+  }
+  if (state.role) {
+    params.set('role', state.role);
+  }
   const result = await callApi(`/api/users?${params}`);
 
   if (requestNumber !== latestRequest || result.redirected) {
@@ -203,7 +215,8 @@ async function loadUsers(successMessage = '') {
   users = pageUsers;
   renderRows();
   renderPagination(meta, users.length);
-  showMessage(users.length === 0 ? 'No users found.' : successMessage);
+  const emptyText = state.q || state.role ? 'No users match your search.' : 'No users found.';
+  showMessage(users.length === 0 ? emptyText : successMessage);
 }
 
 async function saveUser(user, fields) {
@@ -251,6 +264,30 @@ async function removeUser(user) {
   }
 
   await loadUsers(`Deleted ${user.displayName}.`);
+}
+
+if (filterForm) {
+  // Searching or changing the role always starts again from page 1.
+  filterForm.addEventListener('submit', (event) => {
+    event.preventDefault();
+    state.q = searchInput.value.trim();
+    state.role = roleSelect.value;
+    state.page = 1;
+    loadUsers();
+  });
+
+  // Picking a role applies right away; the keyword waits for the Search button.
+  roleSelect.addEventListener('change', () => {
+    filterForm.requestSubmit();
+  });
+
+  clearButton.addEventListener('click', () => {
+    filterForm.reset();
+    state.q = '';
+    state.role = '';
+    state.page = 1;
+    loadUsers();
+  });
 }
 
 prevButton.addEventListener('click', () => {

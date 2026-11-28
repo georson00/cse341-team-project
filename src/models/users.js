@@ -2,6 +2,7 @@
 import bcrypt from 'bcrypt';
 import User from './schemas/users.js';
 import Role, { ROLE_NAMES } from './schemas/roles.js';
+import { escapeRegex } from '../includes/user-query.js';
 
 // bcrypt cost factor: high enough to slow down brute-force attacks,
 // low enough to keep sign-in fast.
@@ -70,7 +71,7 @@ function toPublicUser(user) {
 }
 
 /**
- * One page of users for the admin page.
+ * One page of users for the admin page, optionally filtered by role and/or a keyword.
  * Pass onlyUserId to limit the list to a single user (what a customer is allowed to see).
  * @returns {Promise<{ users: object[], totalItems: number }>}
  */
@@ -79,10 +80,27 @@ export async function listUsers({
   page = 1,
   limit = 10,
   sort = 'username',
-  order = 'asc'
+  order = 'asc',
+  role = null,
+  q = null
 } = {}) {
   const filter = onlyUserId ? { _id: onlyUserId } : {};
   const direction = order === 'desc' ? -1 : 1;
+
+  if (role) {
+    // Users store the role's _id, so look the role up by name first.
+    const roleDocument = await Role.findOne({ name: role });
+    if (!roleDocument) {
+      return { users: [], totalItems: 0 };
+    }
+    filter.role = roleDocument._id;
+  }
+
+  if (q) {
+    // Case-insensitive "contains" match on any of the three fields.
+    const keyword = { $regex: escapeRegex(q), $options: 'i' };
+    filter.$or = [{ displayName: keyword }, { username: keyword }, { email: keyword }];
+  }
 
   const [users, totalItems] = await Promise.all([
     User.find(filter)
