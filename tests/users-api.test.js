@@ -116,6 +116,109 @@ describe('GET /api/users', () => {
   });
 });
 
+describe('GET /api/users pagination', () => {
+  // 25 users in total: the admin plus 24 customers named user01..user24.
+  async function seedTwentyFive() {
+    const admin = await signInAdmin({ username: 'aaa-boss' });
+    for (let i = 1; i <= 24; i += 1) {
+      await addCustomer(`user${String(i).padStart(2, '0')}`);
+    }
+    return admin;
+  }
+
+  test('defaults to 10 per page, sorted by username, with metadata', async () => {
+    const admin = await seedTwentyFive();
+
+    const response = await admin.get('/api/users');
+
+    expect(response.status).toBe(200);
+    expect(response.body.users).toHaveLength(10);
+    expect(response.body.users[0].username).toBe('aaa-boss');
+    expect(response.body.meta).toEqual({
+      page: 1,
+      limit: 10,
+      totalItems: 25,
+      totalPages: 3,
+      hasNextPage: true,
+      hasPrevPage: false,
+      sort: 'username',
+      order: 'asc'
+    });
+  });
+
+  test('the last page holds the leftovers and has no next page', async () => {
+    const admin = await seedTwentyFive();
+
+    const response = await admin.get('/api/users?page=3');
+
+    expect(response.body.users).toHaveLength(5);
+    expect(response.body.users[4].username).toBe('user24');
+    expect(response.body.meta).toMatchObject({ page: 3, hasNextPage: false, hasPrevPage: true });
+  });
+
+  test('pages never overlap', async () => {
+    const admin = await seedTwentyFive();
+
+    const first = await admin.get('/api/users?page=1&limit=20');
+    const second = await admin.get('/api/users?page=2&limit=20');
+    const names = [...first.body.users, ...second.body.users].map((user) => user.username);
+
+    expect(names).toHaveLength(25);
+    expect(new Set(names).size).toBe(25);
+  });
+
+  test('supports limit and descending order', async () => {
+    const admin = await seedTwentyFive();
+
+    const response = await admin.get('/api/users?limit=5&order=desc');
+
+    expect(response.body.users.map((user) => user.username)).toEqual([
+      'user24', 'user23', 'user22', 'user21', 'user20'
+    ]);
+    expect(response.body.meta).toMatchObject({ limit: 5, totalPages: 5, order: 'desc' });
+  });
+
+  test('a page past the end returns an empty list with metadata, not an error', async () => {
+    const admin = await seedTwentyFive();
+
+    const response = await admin.get('/api/users?page=99');
+
+    expect(response.status).toBe(200);
+    expect(response.body.users).toEqual([]);
+    expect(response.body.meta).toMatchObject({ page: 99, totalItems: 25, hasNextPage: false });
+  });
+
+  test('a customer is still limited to their own account when paging', async () => {
+    const customer = await signInCustomer();
+    await addCustomer('someone-else');
+
+    const response = await customer.get('/api/users?page=1&limit=1');
+
+    expect(response.body.users).toHaveLength(1);
+    expect(response.body.users[0].username).toBe('jsmith');
+    expect(response.body.meta).toMatchObject({ totalItems: 1, totalPages: 1 });
+  });
+
+  test.each([
+    ['page=0', 'page'],
+    ['page=abc', 'page'],
+    ['page=1.5', 'page'],
+    ['limit=0', 'limit'],
+    ['limit=51', 'limit'],
+    ['limit=ten', 'limit'],
+    ['sort=passwordHash', 'sort'],
+    ['order=sideways', 'order']
+  ])('rejects ?%s with 400', async (query, field) => {
+    const admin = await signInAdmin();
+
+    const response = await admin.get(`/api/users?${query}`);
+
+    expect(response.status).toBe(400);
+    expect(response.body.message).toContain(field);
+    expect(response.body.errors.length).toBeGreaterThan(0);
+  });
+});
+
 describe('PUT /api/users/:id', () => {
   test('signed-out requests get 401', async () => {
     const id = await addCustomer('target');

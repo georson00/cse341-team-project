@@ -44,6 +44,29 @@ article.users-admin {
         }
     }
 
+    .users-pagination {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: var(--space-md);
+
+        button {
+            padding: var(--space-sm) var(--space-lg);
+            background: var(--clr-primary);
+            color: var(--clr-surface);
+            border: none;
+            border-radius: var(--radius-md);
+            font: inherit;
+            cursor: pointer;
+
+            &:disabled {
+                opacity: 0.5;
+                cursor: not-allowed;
+            }
+        }
+    }
+
     button.users-action {
         margin-right: var(--space-xs);
         padding: var(--space-xs) var(--space-md);

@@ -114,17 +114,49 @@ router.get('/api/auth/me', requireApiLogin, getCurrentUser);
  * @openapi
  * /api/users:
  *   get:
- *     summary: List users
+ *     summary: List users, one page at a time
  *     description: >
- *       Sign in first. Admins get every user, sorted by username. Everyone
- *       else gets a list containing only their own account. Password hashes
- *       are never returned.
+ *       Sign in first. Admins get one page of all users (10 per page by
+ *       default, sorted by username). Everyone else gets only their own
+ *       account. The response includes metadata about the query. Password
+ *       hashes are never returned. Asking for a page past the last one returns
+ *       an empty users list with the same metadata.
  *     tags: [Users]
  *     security:
  *       - SessionCookie: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         description: Page number, starting at 1.
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         description: Users per page.
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *           default: 10
+ *       - in: query
+ *         name: sort
+ *         description: Field to sort by.
+ *         schema:
+ *           type: string
+ *           enum: [username, displayName, email, createdAt]
+ *           default: username
+ *       - in: query
+ *         name: order
+ *         description: Sort direction.
+ *         schema:
+ *           type: string
+ *           enum: [asc, desc]
+ *           default: asc
  *     responses:
  *       200:
- *         description: The users the signed-in person is allowed to see.
+ *         description: One page of users plus query metadata.
  *         content:
  *           application/json:
  *             schema:
@@ -134,6 +166,40 @@ router.get('/api/auth/me', requireApiLogin, getCurrentUser);
  *                   type: array
  *                   items:
  *                     $ref: '#/components/schemas/UserAdminItem'
+ *                 meta:
+ *                   type: object
+ *                   properties:
+ *                     page:
+ *                       type: integer
+ *                       example: 1
+ *                     limit:
+ *                       type: integer
+ *                       example: 10
+ *                     totalItems:
+ *                       type: integer
+ *                       example: 25
+ *                     totalPages:
+ *                       type: integer
+ *                       example: 3
+ *                     hasNextPage:
+ *                       type: boolean
+ *                       example: true
+ *                     hasPrevPage:
+ *                       type: boolean
+ *                       example: false
+ *                     sort:
+ *                       type: string
+ *                       example: username
+ *                     order:
+ *                       type: string
+ *                       example: asc
+ *       400:
+ *         description: A query parameter is invalid.
+ *         content:
+ *           application/json:
+ *             example:
+ *               message: limit must be a whole number from 1 to 50.
+ *               errors: [limit must be a whole number from 1 to 50.]
  *       401:
  *         description: Not signed in.
  *         content:

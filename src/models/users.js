@@ -70,19 +70,35 @@ function toPublicUser(user) {
 }
 
 /**
- * Users for the admin page, sorted by username.
- * Pass onlyUserId to get just one user (what a customer is allowed to see).
+ * One page of users for the admin page.
+ * Pass onlyUserId to limit the list to a single user (what a customer is allowed to see).
+ * @returns {Promise<{ users: object[], totalItems: number }>}
  */
-export async function listUsers({ onlyUserId } = {}) {
+export async function listUsers({
+  onlyUserId,
+  page = 1,
+  limit = 10,
+  sort = 'username',
+  order = 'asc'
+} = {}) {
   const filter = onlyUserId ? { _id: onlyUserId } : {};
+  const direction = order === 'desc' ? -1 : 1;
 
-  const users = await User.find(filter)
-    .select('-passwordHash')
-    .populate('role', 'name')
-    .sort({ username: 1, _id: 1 })
-    .lean();
+  const [users, totalItems] = await Promise.all([
+    User.find(filter)
+      .select('-passwordHash')
+      .populate('role', 'name')
+      // Case-insensitive sorting, so "alice" and "Bob" sort the way people expect.
+      .collation({ locale: 'en', strength: 2 })
+      // _id is a tie-breaker so users with equal values never swap between pages.
+      .sort({ [sort]: direction, _id: 1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    User.countDocuments(filter)
+  ]);
 
-  return users.map(toPublicUser);
+  return { users: users.map(toPublicUser), totalItems };
 }
 
 // One user (public fields only), or null if there is no user with this id.

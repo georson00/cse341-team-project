@@ -5,11 +5,20 @@ const container = document.querySelector('#users-admin');
 const statusEl = document.querySelector('#users-status');
 const tableEl = document.querySelector('#users-table');
 const bodyEl = document.querySelector('#users-body');
+const paginationEl = document.querySelector('#users-pagination');
+const prevButton = document.querySelector('#users-prev');
+const nextButton = document.querySelector('#users-next');
+const pageInfoEl = document.querySelector('#users-page-info');
+
+const PAGE_SIZE = 10;
 
 const currentUserId = container.dataset.currentUserId;
 const isAdmin = container.dataset.isAdmin === 'true';
 
 let users = [];
+
+// Which page of users is showing.
+const state = { page: 1 };
 
 // Only the newest request is allowed to update the page, so a slow, old response can't overwrite it.
 let latestRequest = 0;
@@ -154,9 +163,25 @@ function renderRows() {
   tableEl.hidden = users.length === 0;
 }
 
+function renderPagination(meta, shownCount) {
+  const totalPages = Math.max(meta.totalPages, 1);
+  const first = shownCount === 0 ? 0 : (meta.page - 1) * meta.limit + 1;
+  const last = shownCount === 0 ? 0 : first + shownCount - 1;
+
+  pageInfoEl.textContent = `Page ${meta.page} of ${totalPages} (showing ${first}-${last} of ${meta.totalItems})`;
+  prevButton.disabled = !meta.hasPrevPage;
+  nextButton.disabled = !meta.hasNextPage;
+  paginationEl.hidden = meta.totalItems === 0;
+}
+
 async function loadUsers(successMessage = '') {
   const requestNumber = ++latestRequest;
-  const result = await callApi('/api/users');
+  const params = new URLSearchParams({
+    page: String(state.page),
+    limit: String(PAGE_SIZE),
+    sort: 'username'
+  });
+  const result = await callApi(`/api/users?${params}`);
 
   if (requestNumber !== latestRequest || result.redirected) {
     return;
@@ -166,8 +191,18 @@ async function loadUsers(successMessage = '') {
     return;
   }
 
-  users = result.data.users;
+  const { users: pageUsers, meta } = result.data;
+
+  // The page we asked for no longer exists (for example, the last user on it was deleted): go back.
+  if (pageUsers.length === 0 && meta.totalItems > 0 && meta.page > 1) {
+    state.page = meta.totalPages;
+    await loadUsers(successMessage);
+    return;
+  }
+
+  users = pageUsers;
   renderRows();
+  renderPagination(meta, users.length);
   showMessage(users.length === 0 ? 'No users found.' : successMessage);
 }
 
@@ -217,5 +252,15 @@ async function removeUser(user) {
 
   await loadUsers(`Deleted ${user.displayName}.`);
 }
+
+prevButton.addEventListener('click', () => {
+  state.page -= 1;
+  loadUsers();
+});
+
+nextButton.addEventListener('click', () => {
+  state.page += 1;
+  loadUsers();
+});
 
 loadUsers();

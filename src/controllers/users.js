@@ -1,5 +1,6 @@
 // src/controllers/users.js
 import mongoose from 'mongoose';
+import { parseUserListQuery } from '../includes/user-query.js';
 import { parseUserUpdate } from '../includes/user-update.js';
 import { ROLE_NAMES } from '../models/schemas/roles.js';
 import {
@@ -26,10 +27,6 @@ const destroySession = (req) =>
     req.session.destroy((error) => (error ? reject(error) : resolve()));
   });
 
-/* =========================================================================
- * Page controller
- * ========================================================================= */
-
 // GET /users (protected with requirePageLogin). The table is filled in by
 // public/js/users-admin.js, which calls the API below.
 export function usersAdminPage(req, res) {
@@ -40,11 +37,34 @@ export function usersAdminPage(req, res) {
  * API controllers (all protected with requireApiLogin in the routes)
  * ========================================================================= */
 
-// GET /api/users: admins get every user, everyone else gets only themselves.
+// GET /api/users: one page of users. Admins page through every user, everyone else
+// only ever gets their own account.
 export async function getUsers(req, res) {
+  const { errors, values } = parseUserListQuery(req.query);
+
+  if (errors.length > 0) {
+    return res.status(400).json({ message: errors.join(' '), errors });
+  }
+
   try {
-    const users = await listUsers(isAdmin(req.user) ? {} : { onlyUserId: req.user.id });
-    return res.status(200).json({ users });
+    const { users, totalItems } = await listUsers({
+      ...values,
+      onlyUserId: isAdmin(req.user) ? undefined : req.user.id
+    });
+
+    return res.status(200).json({
+      users,
+      meta: {
+        page: values.page,
+        limit: values.limit,
+        totalItems,
+        totalPages: Math.ceil(totalItems / values.limit),
+        hasNextPage: values.page * values.limit < totalItems,
+        hasPrevPage: values.page > 1,
+        sort: values.sort,
+        order: values.order
+      }
+    });
   } catch (error) {
     console.error('Error listing users:', error);
     return res.status(500).json({ message: 'Internal server error' });
