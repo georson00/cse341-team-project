@@ -1,0 +1,35 @@
+<%- include('./partials/header') %>
+
+<article class="users-admin" id="users-admin"
+         data-current-user-id="<%= user.id %>"
+         data-is-admin="<%= user.role === 'admin' %>">
+    <h1>User Admin</h1>
+
+    <% if (user.role === 'admin') { %>
+    <p>As an admin, you can edit or delete any user.</p>
+    <% } else { %>
+    <p>Here is your account. You can edit or delete it.</p>
+    <% } %>
+
+    <p id="users-status" role="status" aria-live="polite">Loading users...</p>
+
+    <div class="users-table-wrap">
+        <table id="users-table" hidden>
+            <thead>
+                <tr>
+                    <th scope="col">Display name</th>
+                    <th scope="col">Username</th>
+                    <th scope="col">Email</th>
+                    <th scope="col">Role</th>
+                    <th scope="col">Joined</th>
+                    <th scope="col">Actions</th>
+                </tr>
+            </thead>
+            <tbody id="users-body"></tbody>
+        </table>
+    </div>
+</article>
+
+<script type="module" src="/js/users-admin.js"></script>
+
+<%- include('./partials/footer') %>
