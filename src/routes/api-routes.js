@@ -123,28 +123,51 @@ router.get('/api/auth/me', requireApiLogin, getCurrentUser);
  * ========================================================================= */
 
 /**
- * @openapi
+ * @swagger
  * /api/bookings:
  *   get:
- *     summary: Retrieve paginated authorized bookings
+ *     summary: Retrieve paginated and filtered bookings
  *     description: >
- *       Returns 10 bookings per page, sorted by booking date
- *       from newest to oldest.
- *       Administrators can retrieve all bookings.
- *       Customers can only retrieve bookings containing
- *       their authenticated email in the passenger list.
- *     tags: [Bookings]
- *     security:
- *       - SessionCookie: []
+ *       Returns bookings sorted by booking date from newest to oldest.
+ *       Administrators can access all bookings, while authenticated
+ *       customers can only access bookings associated with their email.
+ *       Results are paginated and can be filtered by ticket class
+ *       and booking date range. All filters can be combined.
+ *     tags:
+ *       - Bookings
  *     parameters:
  *       - in: query
  *         name: page
  *         required: false
- *         description: Page number to retrieve.
  *         schema:
  *           type: integer
  *           minimum: 1
  *           default: 1
+ *         description: Page number. Each page contains up to 10 bookings.
+ *       - in: query
+ *         name: ticketClass
+ *         required: false
+ *         schema:
+ *           type: string
+ *           enum: [standard, premium, first]
+ *         description: Filter bookings by ticket class.
+ *         example: premium
+ *       - in: query
+ *         name: startDate
+ *         required: false
+ *         schema:
+ *           type: string
+ *           format: date
+ *         description: Inclusive booking start date in UTC.
+ *         example: "2026-11-01"
+ *       - in: query
+ *         name: endDate
+ *         required: false
+ *         schema:
+ *           type: string
+ *           format: date
+ *         description: Inclusive booking end date in UTC.
+ *         example: "2026-11-30"
  *     responses:
  *       200:
  *         description: Bookings retrieved successfully.
@@ -157,6 +180,38 @@ router.get('/api/auth/me', requireApiLogin, getCurrentUser);
  *                   type: array
  *                   items:
  *                     type: object
+ *                     properties:
+ *                       id:
+ *                         type: string
+ *                       tripId:
+ *                         type: string
+ *                       scheduleId:
+ *                         type: integer
+ *                       ticketClass:
+ *                         type: string
+ *                         enum: [standard, premium, first]
+ *                       selectedDay:
+ *                         type: string
+ *                       passengers:
+ *                         type: array
+ *                         items:
+ *                           type: object
+ *                           properties:
+ *                             firstName:
+ *                               type: string
+ *                             lastName:
+ *                               type: string
+ *                             email:
+ *                               type: string
+ *                               format: email
+ *                             phone:
+ *                               type: string
+ *                       createdAt:
+ *                         type: string
+ *                         format: date-time
+ *                       updatedAt:
+ *                         type: string
+ *                         format: date-time
  *                 pagination:
  *                   type: object
  *                   properties:
@@ -168,10 +223,10 @@ router.get('/api/auth/me', requireApiLogin, getCurrentUser);
  *                       example: 10
  *                     totalBookings:
  *                       type: integer
- *                       example: 47
+ *                       example: 25
  *                     totalPages:
  *                       type: integer
- *                       example: 5
+ *                       example: 3
  *                     hasNextPage:
  *                       type: boolean
  *                       example: true
@@ -179,13 +234,13 @@ router.get('/api/auth/me', requireApiLogin, getCurrentUser);
  *                       type: boolean
  *                       example: false
  *       400:
- *         description: Invalid page number.
+ *         description: Invalid page number, ticket class, date, or date range.
  *       401:
  *         description: Authentication required.
  *       403:
- *         description: User is not authorized.
+ *         description: Access denied.
  *       500:
- *         description: Server error while retrieving bookings.
+ *         description: Internal server error.
  */
 router.get('/api/bookings', requireApiLogin, getAllBookingsHandler);
 

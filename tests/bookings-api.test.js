@@ -77,6 +77,7 @@ const authenticate = async (user, isAdmin = false) => {
     return agent;
 };
 
+
 // Create predictable booking fixtures.
 const seedBookings = async () => {
     await createBooking({
@@ -134,7 +135,32 @@ const seedPaginatedBookings = async () => {
         });
     }
 };
-
+const seedFilteredBookings = async () => {
+    for (let i = 1; i <= 25; i++) {
+        await createBooking({
+            id: `FILTER-TEST-${String(i).padStart(3, '0')}`,
+            scheduleId: 1,
+            tripId: 'test-trip',
+            ticketClass: i <= 15
+                ? 'premium'
+                : i <= 20
+                    ? 'standard'
+                    : 'first',
+            selectedDay: 'monday',
+            createdAt: new Date(Date.UTC(2026, 10, i, 23, 59, 59)),
+            passengers: [
+                {
+                    firstName: 'Test',
+                    lastName: 'Passenger',
+                    email: i <= 12
+                        ? customer.email
+                        : otherCustomer.email,
+                    phone: '5551234567'
+                }
+            ]
+        });
+    }
+};
 /* =========================================
  * Protected booking page
  * ========================================= */
@@ -398,6 +424,266 @@ describe('Booking pagination', () => {
     test('returns correct pagination metadata for an empty list', async () => {
         const agent = await authenticate(admin, true);
         const response = await agent.get('/api/bookings');
+
+        expect(response.status).toBe(200);
+        expect(response.body.bookings).toEqual([]);
+
+        expect(response.body.pagination).toEqual({
+            currentPage: 1,
+            pageSize: 10,
+            totalBookings: 0,
+            totalPages: 0,
+            hasNextPage: false,
+            hasPreviousPage: false
+        });
+    });
+});
+
+describe('Booking filtering', () => {
+    test('filters bookings by ticket class', async () => {
+        await seedFilteredBookings();
+        const agent = await authenticate(admin, true);
+
+        const response = await agent.get(
+            '/api/bookings?ticketClass=standard'
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.bookings).toHaveLength(5);
+        expect(response.body.pagination.totalBookings).toBe(5);
+
+        expect(
+            response.body.bookings.every(
+                booking => booking.ticketClass === 'standard'
+            )
+        ).toBe(true);
+    });
+
+    test('filters bookings by start date', async () => {
+        await seedFilteredBookings();
+        const agent = await authenticate(admin, true);
+
+        const response = await agent.get(
+            '/api/bookings?startDate=2026-11-20'
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.bookings).toHaveLength(6);
+        expect(response.body.pagination.totalBookings).toBe(6);
+
+        expect(
+            response.body.bookings.every(
+                booking =>
+                    new Date(booking.createdAt) >=
+                    new Date('2026-11-20T00:00:00Z')
+            )
+        ).toBe(true);
+    });
+
+    test('includes the entire selected end date', async () => {
+        await seedFilteredBookings();
+        const agent = await authenticate(admin, true);
+
+        const response = await agent.get(
+            '/api/bookings?endDate=2026-11-05'
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.bookings).toHaveLength(5);
+        expect(response.body.pagination.totalBookings).toBe(5);
+
+        expect(response.body.bookings[0].id)
+            .toBe('FILTER-TEST-005');
+
+        expect(
+            response.body.bookings.every(
+                booking =>
+                    new Date(booking.createdAt) <
+                    new Date('2026-11-06T00:00:00Z')
+            )
+        ).toBe(true);
+    });
+
+    test('filters bookings within an inclusive date range', async () => {
+        await seedFilteredBookings();
+        const agent = await authenticate(admin, true);
+
+        const response = await agent.get(
+            '/api/bookings?startDate=2026-11-05&endDate=2026-11-10'
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.bookings).toHaveLength(6);
+        expect(response.body.pagination.totalBookings).toBe(6);
+
+        expect(response.body.bookings[0].id)
+            .toBe('FILTER-TEST-010');
+
+        expect(response.body.bookings[5].id)
+            .toBe('FILTER-TEST-005');
+    });
+
+    test('supports filtering by a single booking date', async () => {
+        await seedFilteredBookings();
+        const agent = await authenticate(admin, true);
+
+        const response = await agent.get(
+            '/api/bookings?startDate=2026-11-10&endDate=2026-11-10'
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.bookings).toHaveLength(1);
+
+        expect(response.body.bookings[0].id)
+            .toBe('FILTER-TEST-010');
+    });
+
+    test('combines ticket class and date filters', async () => {
+        await seedFilteredBookings();
+        const agent = await authenticate(admin, true);
+
+        const response = await agent.get(
+            '/api/bookings?ticketClass=premium' +
+            '&startDate=2026-11-10&endDate=2026-11-20'
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.bookings).toHaveLength(6);
+        expect(response.body.pagination.totalBookings).toBe(6);
+
+        expect(
+            response.body.bookings.every(
+                booking => booking.ticketClass === 'premium'
+            )
+        ).toBe(true);
+
+        expect(response.body.bookings[0].id)
+            .toBe('FILTER-TEST-015');
+
+        expect(response.body.bookings[5].id)
+            .toBe('FILTER-TEST-010');
+    });
+
+    test('paginates filtered bookings correctly', async () => {
+        await seedFilteredBookings();
+        const agent = await authenticate(admin, true);
+
+        const firstPage = await agent.get(
+            '/api/bookings?ticketClass=premium&page=1'
+        );
+
+        const secondPage = await agent.get(
+            '/api/bookings?ticketClass=premium&page=2'
+        );
+
+        expect(firstPage.status).toBe(200);
+        expect(secondPage.status).toBe(200);
+
+        expect(firstPage.body.bookings).toHaveLength(10);
+        expect(secondPage.body.bookings).toHaveLength(5);
+
+        expect(firstPage.body.pagination).toEqual({
+            currentPage: 1,
+            pageSize: 10,
+            totalBookings: 15,
+            totalPages: 2,
+            hasNextPage: true,
+            hasPreviousPage: false
+        });
+
+        expect(secondPage.body.pagination).toEqual({
+            currentPage: 2,
+            pageSize: 10,
+            totalBookings: 15,
+            totalPages: 2,
+            hasNextPage: false,
+            hasPreviousPage: true
+        });
+
+        const ids = [
+            ...firstPage.body.bookings,
+            ...secondPage.body.bookings
+        ].map(booking => booking.id);
+
+        expect(new Set(ids).size).toBe(15);
+    });
+
+    test('preserves customer authorization when filtering', async () => {
+        await seedFilteredBookings();
+        const agent = await authenticate(customer);
+
+        const response = await agent.get(
+            '/api/bookings?ticketClass=premium' +
+            '&startDate=2026-11-10&endDate=2026-11-15'
+        );
+
+        expect(response.status).toBe(200);
+        expect(response.body.bookings).toHaveLength(3);
+        expect(response.body.pagination.totalBookings).toBe(3);
+
+        expect(
+            response.body.bookings.every(
+                booking => booking.passengers.some(
+                    passenger => passenger.email === customer.email
+                )
+            )
+        ).toBe(true);
+    });
+
+    test('rejects invalid ticket classes', async () => {
+        const agent = await authenticate(admin, true);
+
+        for (const value of ['invalid', 'business', '']) {
+            const response = await agent.get(
+                `/api/bookings?ticketClass=${value}`
+            );
+
+            expect(response.status).toBe(400);
+        }
+    });
+
+    test('rejects invalid booking dates', async () => {
+        const agent = await authenticate(admin, true);
+
+        const invalidDates = [
+            'invalid',
+            '2026-02-30',
+            '2026-13-01',
+            '11-01-2026',
+            ''
+        ];
+
+        for (const date of invalidDates) {
+            const startResponse = await agent.get(
+                `/api/bookings?startDate=${date}`
+            );
+
+            const endResponse = await agent.get(
+                `/api/bookings?endDate=${date}`
+            );
+
+            expect(startResponse.status).toBe(400);
+            expect(endResponse.status).toBe(400);
+        }
+    });
+
+    test('rejects reversed date ranges', async () => {
+        const agent = await authenticate(admin, true);
+
+        const response = await agent.get(
+            '/api/bookings?startDate=2026-11-20&endDate=2026-11-10'
+        );
+
+        expect(response.status).toBe(400);
+    });
+
+    test('returns correct metadata when no bookings match', async () => {
+        await seedFilteredBookings();
+        const agent = await authenticate(admin, true);
+
+        const response = await agent.get(
+            '/api/bookings?ticketClass=first&endDate=2026-11-10'
+        );
 
         expect(response.status).toBe(200);
         expect(response.body.bookings).toEqual([]);

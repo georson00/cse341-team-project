@@ -17,13 +17,24 @@ const paginationSummary = document.getElementById("pagination-summary");
 const pageIndicator = document.getElementById("page-indicator");
 const previousPageButton = document.getElementById("previous-page");
 const nextPageButton = document.getElementById("next-page");
-
+const filterForm = document.getElementById("booking-filters");
+const filterTicketClass = document.getElementById("filter-ticket-class");
+const filterStartDate = document.getElementById("filter-start-date");
+const filterEndDate = document.getElementById("filter-end-date");
+const applyFiltersButton = document.getElementById("apply-filters");
+const clearFiltersButton = document.getElementById("clear-filters");
+const filterError = document.getElementById("filter-error");
 
 let currentBooking = null;
 let isSaving = false;
 let currentPage = 1;
 let totalPages = 0;
 let isLoadingBookings = false;
+let activeFilters = {
+    ticketClass: "",
+    startDate: "",
+    endDate: ""
+};
 
 const showMessage = (message, isError = false) => {
   actionMessage.textContent = message;
@@ -164,6 +175,19 @@ const openEditDialog = (booking) => {
     editDialog.showModal();
 };
 
+const buildBookingsQuery = (page) => {
+    const params = new URLSearchParams();
+
+    params.set("page", String(page));
+
+    for (const [key, value] of Object.entries(activeFilters)) {
+        if (value) {
+            params.set(key, value);
+        }
+    }
+
+    return params.toString();
+};
 
 const loadBookings = async (page = currentPage) => {
     if (isLoadingBookings) {
@@ -171,6 +195,8 @@ const loadBookings = async (page = currentPage) => {
     }
 
     isLoadingBookings = true;
+    applyFiltersButton.disabled = true;
+    clearFiltersButton.disabled = true;
 
     statusElement.classList.remove("error");
     statusElement.textContent = "Loading bookings...";
@@ -179,8 +205,10 @@ const loadBookings = async (page = currentPage) => {
     nextPageButton.disabled = true;
 
     try {
+        const query = buildBookingsQuery(page);
+
         const response = await fetch(
-            `/api/bookings?page=${page}`,
+            `/api/bookings?${query}`,
             {
                 credentials: "same-origin",
             }
@@ -237,7 +265,11 @@ if (data.bookings.length === 0) {
         booking.selectedDay,
         booking.passengers?.length ?? 0,
         booking.createdAt
-          ? new Date(booking.createdAt).toLocaleString()
+          ? new Date(booking.createdAt).toLocaleString(undefined, {
+            timeZone: "UTC",
+            timeZoneName: "short"
+
+          })
           : "N/A",
       ];
 
@@ -298,6 +330,8 @@ if (data.bookings.length === 0) {
 
     } finally {
         isLoadingBookings = false;
+        applyFiltersButton.disabled = false;
+        clearFiltersButton.disabled = false;
     }
 };
 
@@ -451,6 +485,56 @@ nextPageButton.addEventListener("click", () => {
     if (currentPage < totalPages) {
         loadBookings(currentPage + 1);
     }
+});
+
+filterForm.addEventListener("submit", async (event) => {
+    event.preventDefault();
+
+    if (isLoadingBookings) {
+        return;
+    }
+
+    filterError.textContent = "";
+    filterError.hidden = true;
+
+    const ticketClass = filterTicketClass.value;
+    const startDate = filterStartDate.value;
+    const endDate = filterEndDate.value;
+
+    if (startDate && endDate && startDate > endDate) {
+        filterError.textContent =
+            "Start date cannot be after end date.";
+
+        filterError.hidden = false;
+        return;
+    }
+
+    activeFilters = {
+        ticketClass,
+        startDate,
+        endDate
+    };
+
+    await loadBookings(1);
+});
+
+clearFiltersButton.addEventListener("click", async () => {
+    if (isLoadingBookings) {
+        return;
+    }
+
+    filterForm.reset();
+
+    filterError.textContent = "";
+    filterError.hidden = true;
+
+    activeFilters = {
+        ticketClass: "",
+        startDate: "",
+        endDate: ""
+    };
+
+    await loadBookings(1);
 });
 
 loadBookings();
