@@ -85,7 +85,9 @@ router.post('/admin/login', processAdminLogin);
 // Administrator logout
 router.post('/admin/logout', requireAdminPage, processAdminLogout);
 
-// Protected booking page accessible to authenticated customers and admins.
+router.get('/bookings', requirePageLogin, bookingsAdminPage);
+
+// Preserve backward compatibility.
 router.get('/bookings-admin', requirePageLogin, bookingsAdminPage);
 
 // Display the booking form for a selected schedule.
