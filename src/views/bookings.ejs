@@ -164,6 +164,74 @@
     font-weight: bold;
     color: #17365d;
 }
+.booking-filters {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: 1rem;
+    padding: 1rem;
+    margin-bottom: 1.5rem;
+    border: 1px solid #ddd;
+    border-radius: 8px;
+}
+
+.filter-field {
+    display: flex;
+    flex-direction: column;
+    gap: 0.4rem;
+    flex: 1;
+    min-width: 160px;
+}
+
+.filter-field label {
+    font-weight: 600;
+}
+
+.filter-field select,
+.filter-field input {
+    width: 100%;
+    padding: 0.6rem;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+    box-sizing: border-box;
+    font: inherit;
+}
+
+.filter-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+}
+
+.filter-actions button {
+    padding: 0.65rem 1rem;
+    cursor: pointer;
+    border: 1px solid #ccc;
+    border-radius: 4px;
+}
+
+#apply-filters {
+    background-color: #17365d;
+    color: white;
+}
+
+#clear-filters {
+    background-color: #fff;
+    color: #333;
+}
+
+#filter-error {
+    flex-basis: 100%;
+    color: #b91c1c;
+    margin: 0;
+}
+
+@media (max-width: 600px) {
+    .booking-filters {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
     </style>
     <script src="/js/bookings-admin.js" defer></script>
 </head>
@@ -177,6 +245,48 @@
 
         <p id="status" role="status">Loading bookings...</p>
         <p id="action-message" role="status" aria-live="polite"></p>
+
+        <form id="booking-filters" class="booking-filters">
+    <div class="filter-field">
+        <label for="filter-ticket-class">Ticket Class</label>
+        <select id="filter-ticket-class" name="ticketClass">
+            <option value="">All ticket classes</option>
+            <option value="standard">Standard</option>
+            <option value="premium">Premium</option>
+            <option value="first">First</option>
+        </select>
+    </div>
+
+    <div class="filter-field">
+        <label for="filter-start-date">From Date (UTC)</label>
+        <input
+            type="date"
+            id="filter-start-date"
+            name="startDate"
+        >
+    </div>
+
+    <div class="filter-field">
+        <label for="filter-end-date">To Date (UTC)</label>
+        <input
+            type="date"
+            id="filter-end-date"
+            name="endDate"
+        >
+    </div>
+
+    <div class="filter-actions">
+        <button type="submit" id="apply-filters">
+            Apply Filters
+        </button>
+
+        <button type="button" id="clear-filters">
+            Clear Filters
+        </button>
+    </div>
+
+    <p id="filter-error" role="alert" hidden></p>
+</form>
         <div class="table-container">
             <table id="bookings-table" hidden>
                 <thead>
@@ -187,7 +297,7 @@
                         <th>Ticket Class</th>
                         <th>Travel Day</th>
                         <th>Passengers</th>
-                        <th>Created</th>
+                        <th>Booking Date (UTC)</th>
                         <th>Actions</th>
                     </tr>
                 </thead>

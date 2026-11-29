@@ -205,6 +205,25 @@ const confirmationPage = async (req, res) => {
     return res.status(500).send("Unable to load booking confirmation");
   }
 };
+const parseBookingDate = (value) => {
+    if (
+        typeof value !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(value)
+    ) {
+        return null;
+    }
+
+    const date = new Date(`${value}T00:00:00.000Z`);
+
+    if (
+        Number.isNaN(date.getTime()) ||
+        date.toISOString().slice(0, 10) !== value
+    ) {
+        return null;
+    }
+
+    return date;
+};
 
 const getAllBookingsHandler = async (req, res) => {
   try {
@@ -238,15 +257,75 @@ const getAllBookingsHandler = async (req, res) => {
         message: "Page must be a positive integer",
       });
     }
+    const {
+    ticketClass,
+    startDate,
+    endDate
+} = req.query;
+
+const allowedTicketClasses = [
+    'standard',
+    'premium',
+    'first'
+];
+
+if (
+    ticketClass !== undefined &&
+    !allowedTicketClasses.includes(ticketClass)
+) {
+    return res.status(400).json({
+        message: 'Invalid ticket class'
+    });
+}
+
+const parsedStartDate = startDate === undefined
+    ? null
+    : parseBookingDate(startDate);
+
+const parsedEndDate = endDate === undefined
+    ? null
+    : parseBookingDate(endDate);
+
+if (startDate !== undefined && !parsedStartDate) {
+    return res.status(400).json({
+        message: 'Start date must be a valid YYYY-MM-DD date'
+    });
+}
+
+if (endDate !== undefined && !parsedEndDate) {
+    return res.status(400).json({
+        message: 'End date must be a valid YYYY-MM-DD date'
+    });
+}
+
+if (
+    parsedStartDate &&
+    parsedEndDate &&
+    parsedStartDate > parsedEndDate
+) {
+    return res.status(400).json({
+        message: 'Start date cannot be after end date'
+    });
+}
+
+// Include the entire selected end date.
+if (parsedEndDate) {
+    parsedEndDate.setUTCDate(
+        parsedEndDate.getUTCDate() + 1
+    );
+}
 
     // Retrieve only bookings accessible to the current user.
     const result = await getPaginatedBookings({
-      page,
-      pageSize,
-      passengerEmail: isAdmin ? null : email,
-    });
+    page,
+    pageSize,
+    passengerEmail: isAdmin ? null : email,
+    ticketClass: ticketClass ?? null,
+    startDate: parsedStartDate,
+    endDate: parsedEndDate
+});
 
-    return res.status(200).json(result);
+return res.json(result);
 
   } catch (error) {
     console.error("Error retrieving bookings:", error);
