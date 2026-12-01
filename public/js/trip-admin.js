@@ -50,7 +50,15 @@ async function parseErrorMessage(response, fallback) {
 
 async function loadTrips() {
   try {
-    const res = await fetch(`/api/trips?page=${currentPage}&limit=${pageLimit}`);
+    const params = new URLSearchParams({
+      page: currentPage,
+      limit: pageLimit,
+      region: document.querySelector('#filter-region')?.value.trim() || '',
+      season: document.querySelector('#filter-season')?.value.trim() || '',
+      search: document.querySelector('#filter-search')?.value.trim() || '',
+    });
+
+    const res = await fetch(`/api/trips?${params.toString()}`);
     if (res.status === 401) {
       window.location.href = '/login';
       return;
@@ -186,6 +194,19 @@ container?.addEventListener('click', async (event) => {
       statusEl.textContent = 'Network error deleting trip.';
     }
   }
+});
+
+document.querySelector('#apply-filters')?.addEventListener('click', () => {
+  currentPage = 1;
+  loadTrips();
+});
+
+document.querySelector('#reset-filters')?.addEventListener('click', () => {
+  document.querySelector('#filter-region').value = '';
+  document.querySelector('#filter-season').value = '';
+  document.querySelector('#filter-search').value = '';
+  currentPage = 1;
+  loadTrips();
 });
 
 document.querySelector('#prev-page')?.addEventListener('click', () => {

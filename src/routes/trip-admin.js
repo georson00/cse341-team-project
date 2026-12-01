@@ -47,9 +47,25 @@ export const tripAdminApiRouter = Router();
  *       403:
  *         description: Admin role required
  *       500:
- *         description: Internal server error
+ *         description: Internal server error 
+ *      - in: query
+        name: region
+        schema:
+          type: string
+        description: Filter trips by region
+      - in: query
+        name: season
+        schema:
+          type: string
+        description: Filter trips by best season
+      - in: query
+        name: search
+        schema:
+          type: string
+        description: Search trip names and descriptions
  */
 tripAdminApiRouter.get('/api/trips', requireApiRole('admin'), listTripsAdmin);
 tripAdminApiRouter.post('/api/trips', requireApiRole('admin'), createTripAdmin);
 tripAdminApiRouter.put('/api/trips/:id', requireApiRole('admin'), updateTripAdmin);
 tripAdminApiRouter.delete('/api/trips/:id', requireApiRole('admin'), deleteTripAdmin);
+   
