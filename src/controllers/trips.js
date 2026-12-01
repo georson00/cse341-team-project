@@ -1,5 +1,36 @@
 import mongoose from 'mongoose';
 import { getAllTrips as findAllTrips, getTripById as findTripById } from '../models/trips.js';
+import TripModel from '../models/trip.js';
+
+function slugifyTrip(text) {
+  const slug = text
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+  return slug || `trip-${Date.now()}`;
+}
+
+async function uniqueTripSlug(name) {
+  const base = slugifyTrip(name);
+  let candidate = base;
+  let n = 2;
+  while (await TripModel.exists({ id: candidate })) {
+    candidate = `${base}-${n}`;
+    n += 1;
+  }
+  return candidate;
+}
+
+function normalizeHighlights(value) {
+  if (Array.isArray(value)) {
+    return value.map((item) => String(item).trim()).filter(Boolean);
+  }
+  if (typeof value === 'string') {
+    return value.split(',').map((item) => item.trim()).filter(Boolean);
+  }
+  return [];
+}
 
 export async function getAllTrips(req, res) {
   try {
@@ -28,6 +59,35 @@ export async function getTripById(req, res) {
     return res.status(200).json(trip);
   } catch (err) {
     console.error('Internal server error (getTripById):', err);
+    return res.status(500).json({ message: 'Internal server error' });
+  }
+}
+
+export async function createTrip(req, res) {
+  try {
+    const name = typeof req.body?.name === 'string' ? req.body.name.trim() : '';
+    if (!name) {
+      return res.status(400).json({ message: 'Trip name is required' });
+    }
+
+    const payload = {
+      id: await uniqueTripSlug(name),
+      name,
+      description: typeof req.body?.description === 'string' ? req.body.description.trim() : '',
+      region: typeof req.body?.region === 'string' ? req.body.region.trim() : '',
+      startStation: typeof req.body?.startStation === 'string' ? req.body.startStation.trim() : '',
+      endStation: typeof req.body?.endStation === 'string' ? req.body.endStation.trim() : '',
+      duration: typeof req.body?.duration === 'string' ? req.body.duration.trim() : '',
+      highlights: normalizeHighlights(req.body?.highlights),
+    };
+
+    const created = await TripModel.create(payload);
+    return res.status(201).json(created);
+  } catch (err) {
+    if (err?.name === 'ValidationError') {
+      return res.status(400).json({ message: err.message });
+    }
+    console.error('Internal server error (createTrip):', err);
     return res.status(500).json({ message: 'Internal server error' });
   }
 }
