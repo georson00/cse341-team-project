@@ -26,20 +26,53 @@ router.use(tripAdminApiRouter);
  * @openapi
  * /api/trains:
  *   get:
- *     summary: Get all trains
+ *     summary: Search, filter, sort, and paginate trains
  *     tags: [Trains]
+ *     parameters:
+ *       - in: query
+ *         name: q
+ *         schema:
+ *           type: string
+ *         description: Case-insensitive keyword search across train fields.
+ *       - in: query
+ *         name: type
+ *         schema:
+ *           type: string
+ *         description: Filter by train type.
+ *       - in: query
+ *         name: powerSource
+ *         schema:
+ *           type: string
+ *         description: Filter by power source.
+ *       - in: query
+ *         name: operator
+ *         schema:
+ *           type: string
+ *         description: Filter by operator.
+ *       - in: query
+ *         name: sort
+ *         schema:
+ *           type: string
+ *           default: name
+ *         description: Sort field (name, operator, type, powerSource, maxSpeedKmh, capacity) with optional leading -.
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *           minimum: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 10
+ *           minimum: 1
+ *           maximum: 50
  *     responses:
  *       200:
- *         description: An object containing the list of trains.
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 trains:
- *                   type: array
- *                   items:
- *                     type: object
+ *         description: Matching trains, echoed query, and pagination metadata.
+ *       400:
+ *         description: Invalid query or pagination parameter.
  *       500:
  *         description: Server error while fetching trains.
  */
