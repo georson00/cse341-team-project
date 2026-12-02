@@ -5,7 +5,7 @@ export const getAllTrips = async (req, res) => {
     const trips = await Trip.find();
     return res.status(200).json(trips);
   } catch (err) {
-    return res.status(500).json({ message: err.message });
+    return res.status(500).json({ message: 'Unable to fetch trip.' });
   }
 };
 
@@ -34,6 +34,6 @@ export const createTrip = async (req, res) => {
     const newTrip = await trip.save();
     return res.status(201).json(newTrip);
   } catch (err) {
-    return res.status(400).json({ message: err.message });
+    return res.status(400).json({ message: 'Unable to create trip.' });
   }
 };
