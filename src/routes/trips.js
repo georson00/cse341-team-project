@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { requireApiRole } from '../middleware/auth.js';
 import { getAllTrips, getTripById, createTrip } from '../controllers/trips.js';
 
 const router = Router();
@@ -10,6 +11,6 @@ router.get('/', getAllTrips);
 router.get('/:id', getTripById);
 
 // POST create a new trip
-router.post('/', createTrip);
+router.post('/', requireApiRole('admin'), createTrip);
 
 export default router;
