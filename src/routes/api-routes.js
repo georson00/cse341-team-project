@@ -1,16 +1,12 @@
 import { Router } from 'express';
 import { getAllTrains, getTrainById } from '../controllers/trains.js';
-<<<<<<< HEAD
 import { getAllTrips, getTripById, createTrip } from '../controllers/trips.js';
-import { getAllBookingsHandler } from '../controllers/bookings.js';
-import { requireBookingAdmin } from '../middleware/requireBookingAdmin.js';
-=======
 import {
     getAllBookingsHandler,
     updateBookingHandler,
     deleteBookingHandler
 } from '../controllers/bookings.js';
->>>>>>> origin/main
+import { requireBookingAdmin } from '../middleware/requireBookingAdmin.js';
 import { getCurrentUser } from '../controllers/auth.js';
 import { requireApiLogin } from '../middleware/auth.js';
 /**
