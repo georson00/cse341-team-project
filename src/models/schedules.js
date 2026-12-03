@@ -1,31 +1,28 @@
 import Schedule from './schemas/schedules.js';
+import Trip from './trip.js';
 
-const dayNames = [
-  'sunday', 'monday', 'tuesday', 'wednesday',
-  'thursday', 'friday', 'saturday'
-];
-
+/**
+ * Gets the schedules for one trip, optionally for one month (1-12).
+ *
+ * Schedules only store days of the week, so they have no month of their own.
+ * The month comes from the trip: a trip lists the months it runs in
+ * (operatingMonths). If the trip does not run in the requested month, there
+ * are no schedules for that month.
+ *
+ * @param {string} tripId - the trip's id, like "alpine-panorama"
+ * @param {number} [month] - a whole number from 1 to 12 (already validated)
+ * @returns {Promise<object[]|null>} the schedules, or null if the trip does not exist
+ */
 export const getSchedulesByTripId = async (tripId, month = null) => {
-  const query = { tripId };
+  const trip = await Trip.findOne({ id: tripId }).select('operatingMonths').lean();
 
-  if (month !== null) {
-    const monthNumber = Number(month);
-
-    if (!Number.isInteger(monthNumber) || monthNumber < 1 || monthNumber > 12) {
-      throw new Error('Month must be a number between 1 and 12.');
-    }
-
-    const year = new Date().getFullYear();
-    const weekdays = new Set();
-
-    const daysInMonth = new Date(year, monthNumber, 0).getDate();
-
-    for (let day = 1; day <= daysInMonth; day++) {
-      weekdays.add(dayNames[new Date(year, monthNumber - 1, day).getDay()]);
-    }
-
-    query.daysOfWeek = { $in: [...weekdays] };
+  if (!trip) {
+    return null;
   }
 
-  return Schedule.find(query).sort({ departureTime: 1 });
+  if (month !== null && !trip.operatingMonths.includes(month)) {
+    return [];
+  }
+
+  return Schedule.find({ tripId }).sort({ departureTime: 1, id: 1 }).lean();
 };
