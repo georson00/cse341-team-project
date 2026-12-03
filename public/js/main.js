@@ -82,23 +82,42 @@ const TRIPS_PER_PAGE = 10;
 // Query params the /trips page passes straight through to /api/trips.
 const TRIP_QUERY_PARAMS = ['region', 'season', 'q', 'page', 'limit'];
 
+// Text shown when an optional trip field is missing.
+const NOT_SPECIFIED = 'Not specified';
+
 // Fills one trip card from the <template> in trips/list.ejs.
+// Only "name" is required by the Trip schema, so every other field has a
+// fallback (no "undefinedkm" or "Best in undefined" on the page).
 const buildTripCard = (templateEl, trip) => {
     const card = templateEl.content.cloneNode(true);
 
-    card.querySelector('.route-card').classList.add(trip.region);
-    card.querySelector('[data-field="name"]').textContent = trip.name;
-    card.querySelector('[data-field="region"]').textContent = trip.region;
-    card.querySelector('[data-field="start-station"]').textContent = trip.startStation;
-    card.querySelector('[data-field="end-station"]').textContent = trip.endStation;
-    card.querySelector('[data-field="duration"]').textContent = trip.duration;
-    card.querySelector('[data-field="distance"]').textContent = `${trip.distance}km`;
-    card.querySelector('[data-field="description"]').textContent = trip.description;
-    card.querySelector('[data-field="details-link"]').href = `/trips/${encodeURIComponent(trip.id)}`;
+    if (trip.region) {
+        card.querySelector('.route-card').classList.add(trip.region);
+    }
+    card.querySelector('[data-field="name"]').textContent = trip.name || 'Untitled trip';
+    card.querySelector('[data-field="region"]').textContent = trip.region || '';
+    card.querySelector('[data-field="start-station"]').textContent = trip.startStation || NOT_SPECIFIED;
+    card.querySelector('[data-field="end-station"]').textContent = trip.endStation || NOT_SPECIFIED;
+    card.querySelector('[data-field="duration"]').textContent = trip.duration || NOT_SPECIFIED;
+    card.querySelector('[data-field="distance"]').textContent = Number.isFinite(trip.distance)
+        ? `${trip.distance}km`
+        : NOT_SPECIFIED;
+    card.querySelector('[data-field="description"]').textContent = trip.description || '';
+
+    const linkEl = card.querySelector('[data-field="details-link"]');
+    if (trip.id) {
+        linkEl.href = `/trips/${encodeURIComponent(trip.id)}`;
+    } else {
+        linkEl.remove();
+    }
 
     const seasonEl = card.querySelector('[data-field="season"]');
-    seasonEl.classList.add(`season-${trip.bestSeason}`);
-    seasonEl.textContent = `Best in ${trip.bestSeason}`;
+    if (trip.bestSeason) {
+        seasonEl.classList.add(`season-${trip.bestSeason}`);
+        seasonEl.textContent = `Best in ${trip.bestSeason}`;
+    } else {
+        seasonEl.remove();
+    }
 
     const highlightsEl = card.querySelector('[data-field="highlights"]');
     (trip.highlights || []).forEach((highlight) => {
