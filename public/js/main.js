@@ -217,11 +217,12 @@ const loadTripsPage = async () => {
 
 // Updates the URL without reloading the page, then fetches the new results.
 // Changing a filter or keyword starts again at page 1.
+// An empty value removes the param from the URL.
 const updateTripsQuery = (changes, { resetPage = true } = {}) => {
     const url = new URL(window.location.href);
 
     Object.entries(changes).forEach(([name, value]) => {
-        if (value && value !== 'all') {
+        if (value) {
             url.searchParams.set(name, value);
         } else {
             url.searchParams.delete(name);
@@ -249,11 +250,15 @@ const hookTripsList = () => {
         return;
     }
 
+    // "all" is only special for the dropdowns: it means "no filter".
+    // (A keyword search for the word "all" must still be sent to the API.)
+    const dropdownValue = (selectEl) => (selectEl.value === 'all' ? '' : selectEl.value);
+
     document.getElementById('region-filter')?.addEventListener('change', (event) => {
-        updateTripsQuery({ region: event.target.value });
+        updateTripsQuery({ region: dropdownValue(event.target) });
     });
     document.getElementById('season-filter')?.addEventListener('change', (event) => {
-        updateTripsQuery({ season: event.target.value });
+        updateTripsQuery({ season: dropdownValue(event.target) });
     });
     document.getElementById('trip-search')?.addEventListener('submit', (event) => {
         event.preventDefault();
