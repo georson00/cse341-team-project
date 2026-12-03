@@ -1,10 +1,12 @@
 import { Router } from 'express';
 import { getAllTrains, getTrainById } from '../controllers/trains.js';
+import { getAllTrips, getTripById, createTrip } from '../controllers/trips.js';
 import {
     getAllBookingsHandler,
     updateBookingHandler,
     deleteBookingHandler
 } from '../controllers/bookings.js';
+import { requireBookingAdmin } from '../middleware/requireBookingAdmin.js';
 import { getCurrentUser } from '../controllers/auth.js';
 import { requireApiLogin } from '../middleware/auth.js';
 /**
@@ -28,20 +30,53 @@ router.use(tripAdminApiRouter);
  * @openapi
  * /api/trains:
  *   get:
- *     summary: Get all trains
+ *     summary: Search, filter, sort, and paginate trains
  *     tags: [Trains]
+ *     parameters:
+ *       - in: query
+ *         name: q
+ *         schema:
+ *           type: string
+ *         description: Case-insensitive keyword search across train fields.
+ *       - in: query
+ *         name: type
+ *         schema:
+ *           type: string
+ *         description: Filter by train type.
+ *       - in: query
+ *         name: powerSource
+ *         schema:
+ *           type: string
+ *         description: Filter by power source.
+ *       - in: query
+ *         name: operator
+ *         schema:
+ *           type: string
+ *         description: Filter by operator.
+ *       - in: query
+ *         name: sort
+ *         schema:
+ *           type: string
+ *           default: name
+ *         description: Sort field (name, operator, type, powerSource, maxSpeedKmh, capacity) with optional leading -.
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *           minimum: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 10
+ *           minimum: 1
+ *           maximum: 50
  *     responses:
  *       200:
- *         description: An object containing the list of trains.
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 trains:
- *                   type: array
- *                   items:
- *                     type: object
+ *         description: Matching trains, echoed query, and pagination metadata.
+ *       400:
+ *         description: Invalid query or pagination parameter.
  *       500:
  *         description: Server error while fetching trains.
  */
@@ -111,6 +146,54 @@ router.get('/api/auth/me', requireApiLogin, getCurrentUser);
  * Feature Set 1: Trips
  * /api/trips, /api/trips/{id}
  * ========================================================================= */
+
+/**
+ * @openapi
+ * /api/trips:
+ *   get:
+ *     tags:
+ *       - Trips
+ *     summary: Get all trips
+ *     responses:
+ *       200:
+ *         description: List of trips
+ *   post:
+ *     tags:
+ *       - Trips
+ *     summary: Create a new trip
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *     responses:
+ *       201:
+ *         description: Trip created
+ */
+router.get('/api/trips', getAllTrips);
+router.post('/api/trips', createTrip);
+
+/**
+ * @openapi
+ * /api/trips/{id}:
+ *   get:
+ *     tags:
+ *       - Trips
+ *     summary: Get one trip by ID
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *     responses:
+ *       200:
+ *         description: Trip details
+ *       404:
+ *         description: Trip not found
+ */
+router.get('/api/trips/:id', getTripById);
 
 /* =========================================================================
  * Feature Set 2: Schedules
@@ -305,3 +388,45 @@ router.delete(
  * ========================================================================= */
 
 export default router;
+
+
+/**
+ * @openapi
+ * /api/trips:
+ *   get:
+ *     summary: Get all trips
+ *     tags:
+ *       - Trips
+ *     responses:
+ *       200:
+ *         description: List of trips
+ *       500:
+ *         description: Internal server error
+ */
+router.get('/trips', getAllTrips);
+
+/**
+ * @openapi
+ * /api/trips/{id}:
+ *   get:
+ *     summary: Get a single trip by ID
+ *     tags:
+ *       - Trips
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: MongoDB ObjectId of the trip
+ *     responses:
+ *       200:
+ *         description: Trip details
+ *       400:
+ *         description: Invalid trip id
+ *       404:
+ *         description: Trip not found
+ *       500:
+ *         description: Internal server error
+ */
+router.get('/trips/:id', getTripById);
