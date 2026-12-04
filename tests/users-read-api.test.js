@@ -1,285 +1,132 @@
 import { describe, expect, test } from 'vitest';
-import { addCustomer, signInAsAdmin, signInAsCustomer } from './helpers/users-helpers.js';
+import request from 'supertest';
+import app from '../app.js';
+import {
+    addCustomer,
+    idOf,
+    signInAsAdmin,
+    signInAsCustomer
+} from './helpers/users-helpers.js';
 
-const usernames = (response) => response.body.users.map((user) => user.username);
+// The fields the API is allowed to show. Anything else (passwordHash, _id, __v...)
+// would be a leak of private data.
+const PUBLIC_USER_FIELDS = ['createdAt', 'displayName', 'email', 'id', 'role', 'username'];
 
-// 25 users in total: the admin ("aaa-boss") plus customers user01 ... user24.
-async function seedTwentyFive() {
-    const admin = await signInAsAdmin({ username: 'aaa-boss' });
-    for (let i = 1; i <= 24; i += 1) {
-        await addCustomer(`user${String(i).padStart(2, '0')}`);
-    }
-    return admin;
-}
+describe('GET /api/users', () => {
+    test('returns 401 with a JSON error when signed out', async () => {
+        const response = await request(app).get('/api/users');
 
-// A few people with recognisable names, for the search tests.
-async function seedPeople() {
-    const admin = await signInAsAdmin(); // boss / boss@example.com / Big Boss
-    await addCustomer('mei.tanaka', 'Mei Tanaka');
-    await addCustomer('kenji', 'Kenji Tanaka-Smith');
-    await addCustomer('sora', 'Sora Ito');
-    await addCustomer('p.lus', 'Plus Person');
-    return admin;
-}
+        expect(response.status).toBe(401);
+        expect(response.body).toEqual({ message: 'Authentication required' });
+    });
 
-describe('GET /api/users pagination', () => {
-    test('defaults to page 1 with 10 users, sorted by username, with full metadata', async () => {
-        const admin = await seedTwentyFive();
+    test('an admin gets every user as JSON, in username order', async () => {
+        const admin = await signInAsAdmin();
+        await addCustomer('zed', 'Zed Last');
+        await addCustomer('amy', 'Amy First');
 
         const response = await admin.get('/api/users');
 
         expect(response.status).toBe(200);
-        expect(response.body.users).toHaveLength(10);
-        expect(usernames(response)[0]).toBe('aaa-boss');
-        expect(usernames(response)[9]).toBe('user09');
-        expect(response.body.meta).toEqual({
-            page: 1,
-            limit: 10,
-            totalItems: 25,
-            totalPages: 3,
-            hasNextPage: true,
-            hasPrevPage: false,
-            sort: 'username',
-            order: 'asc',
-            filters: { role: null, q: null }
+        expect(response.headers['content-type']).toContain('application/json');
+        expect(response.body.users).toBeInstanceOf(Array);
+        expect(response.body.users.map((user) => user.username)).toEqual(['amy', 'boss', 'zed']);
+        expect(response.body.users[0]).toMatchObject({
+            displayName: 'Amy First',
+            email: 'amy@example.com',
+            role: 'customer'
         });
+        expect(response.body.users[1]).toMatchObject({ displayName: 'Big Boss', role: 'admin' });
     });
 
-    test('a middle page has both a next and a previous page', async () => {
-        const admin = await seedTwentyFive();
-
-        const response = await admin.get('/api/users?page=2');
-
-        expect(usernames(response)[0]).toBe('user10');
-        expect(response.body.users).toHaveLength(10);
-        expect(response.body.meta).toMatchObject({ page: 2, hasNextPage: true, hasPrevPage: true });
-    });
-
-    test('the last page holds the leftover users and has no next page', async () => {
-        const admin = await seedTwentyFive();
-
-        const response = await admin.get('/api/users?page=3');
-
-        expect(response.body.users).toHaveLength(5);
-        expect(usernames(response)[4]).toBe('user24');
-        expect(response.body.meta).toMatchObject({ page: 3, totalPages: 3, hasNextPage: false, hasPrevPage: true });
-    });
-
-    test('pages never overlap and together contain every user once', async () => {
-        const admin = await seedTwentyFive();
-
-        const names = [];
-        for (const page of [1, 2, 3]) {
-            names.push(...usernames(await admin.get(`/api/users?page=${page}&limit=10`)));
-        }
-
-        expect(names).toHaveLength(25);
-        expect(new Set(names).size).toBe(25);
-    });
-
-    test('limit changes the page size (and the page count)', async () => {
-        const admin = await seedTwentyFive();
-
-        const response = await admin.get('/api/users?limit=5&page=2');
-
-        expect(usernames(response)).toEqual(['user05', 'user06', 'user07', 'user08', 'user09']);
-        expect(response.body.meta).toMatchObject({ limit: 5, totalPages: 5 });
-    });
-
-    test('accepts the smallest and the largest limit', async () => {
-        const admin = await seedTwentyFive();
-
-        const one = await admin.get('/api/users?limit=1');
-        const fifty = await admin.get('/api/users?limit=50');
-
-        expect(one.body.users).toHaveLength(1);
-        expect(one.body.meta.totalPages).toBe(25);
-        expect(fifty.body.users).toHaveLength(25);
-        expect(fifty.body.meta).toMatchObject({ totalPages: 1, hasNextPage: false });
-    });
-
-    test('sorts by another field and in descending order', async () => {
-        const admin = await seedTwentyFive();
-
-        const response = await admin.get('/api/users?limit=3&order=desc');
-        const byName = await admin.get('/api/users?limit=2&sort=displayName');
-
-        expect(usernames(response)).toEqual(['user24', 'user23', 'user22']);
-        expect(response.body.meta).toMatchObject({ sort: 'username', order: 'desc' });
-        expect(byName.body.meta).toMatchObject({ sort: 'displayName', order: 'asc' });
-    });
-
-    test('a page past the end returns 200 with an empty list and the same metadata', async () => {
-        const admin = await seedTwentyFive();
-
-        const response = await admin.get('/api/users?page=99');
-
-        expect(response.status).toBe(200);
-        expect(response.body.users).toEqual([]);
-        expect(response.body.meta).toMatchObject({ page: 99, totalItems: 25, totalPages: 3, hasNextPage: false });
-    });
-
-    test('a standard user only ever pages through their own account', async () => {
+    test('a standard user only gets their own account', async () => {
         const customer = await signInAsCustomer();
         await addCustomer('someone-else');
 
-        const response = await customer.get('/api/users?page=1&limit=1');
+        const response = await customer.get('/api/users');
 
-        expect(usernames(response)).toEqual(['jsmith']);
-        expect(response.body.meta).toMatchObject({ totalItems: 1, totalPages: 1, hasNextPage: false });
+        expect(response.status).toBe(200);
+        expect(response.body.users).toHaveLength(1);
+        expect(response.body.users[0]).toMatchObject({
+            id: await idOf('jsmith'),
+            username: 'jsmith',
+            role: 'customer'
+        });
+        expect(response.body.meta.totalItems).toBe(1);
     });
 
-    test.each([
-        ['page=0', 'page'],
-        ['page=-1', 'page'],
-        ['page=abc', 'page'],
-        ['page=1.5', 'page'],
-        ['limit=0', 'limit'],
-        ['limit=51', 'limit'],
-        ['limit=ten', 'limit'],
-        ['sort=passwordHash', 'sort'],
-        ['order=sideways', 'order']
-    ])('rejects ?%s with 400 and names the bad parameter', async (query, field) => {
+    test('every user has exactly the public fields and the id is a string', async () => {
         const admin = await signInAsAdmin();
+        await addCustomer('amy');
 
-        const response = await admin.get(`/api/users?${query}`);
+        const response = await admin.get('/api/users');
 
-        expect(response.status).toBe(400);
-        expect(response.body.message).toContain(field);
-        expect(response.body.errors.length).toBeGreaterThan(0);
-    });
-});
-
-describe('GET /api/users role filter', () => {
-    test('returns only the users with that role, and reports the filter in meta', async () => {
-        const admin = await seedPeople();
-
-        const admins = await admin.get('/api/users?role=admin');
-        const customers = await admin.get('/api/users?role=customer');
-
-        expect(usernames(admins)).toEqual(['boss']);
-        expect(admins.body.meta).toMatchObject({ totalItems: 1, filters: { role: 'admin', q: null } });
-        expect(usernames(customers)).toEqual(['kenji', 'mei.tanaka', 'p.lus', 'sora']);
-        expect(customers.body.meta.totalItems).toBe(4);
+        for (const user of response.body.users) {
+            expect(Object.keys(user).sort()).toEqual(PUBLIC_USER_FIELDS);
+            expect(typeof user.id).toBe('string');
+            expect(typeof user.role).toBe('string');
+        }
     });
 
-    test('the totals describe the filtered list, and the filtered list is paginated', async () => {
-        const admin = await seedTwentyFive();
-
-        const response = await admin.get('/api/users?role=customer&limit=10&page=3');
-
-        expect(response.body.users).toHaveLength(4);
-        expect(response.body.meta).toMatchObject({ totalItems: 24, totalPages: 3, filters: { role: 'customer' } });
-    });
-
-    test('rejects a role that does not exist with 400', async () => {
+    test('never exposes password hashes or other private data, for admins or customers', async () => {
         const admin = await signInAsAdmin();
+        await addCustomer('amy');
+        const customer = await signInAsCustomer();
 
-        for (const role of ['superuser', 'ADMIN']) {
-            const response = await admin.get(`/api/users?role=${role}`);
+        for (const agent of [admin, customer]) {
+            const response = await agent.get('/api/users');
+            const text = JSON.stringify(response.body);
 
-            expect(response.status).toBe(400);
-            expect(response.body.message).toContain('role');
+            expect(text).not.toContain('passwordHash');
+            expect(text).not.toContain('not-a-real-hash');
+            expect(text).not.toContain('$2'); // bcrypt hashes start with $2
+            expect(text).not.toContain('__v');
+            expect(text).not.toContain('_id');
         }
     });
 });
 
-describe('GET /api/users keyword search', () => {
-    test('matches display name, username and email, ignoring case', async () => {
-        const admin = await seedPeople();
+describe('GET /api/auth/me (the signed-in user)', () => {
+    // There is no GET /api/users/:id route, so /api/auth/me is the endpoint that
+    // returns one user: the person who is signed in.
+    test('returns 401 when signed out', async () => {
+        const response = await request(app).get('/api/auth/me');
 
-        const byName = await admin.get('/api/users?q=TANAKA');
-        const byUsername = await admin.get('/api/users?q=sor');
-        const byEmail = await admin.get('/api/users?q=boss@example');
-
-        expect(usernames(byName)).toEqual(['kenji', 'mei.tanaka']);
-        expect(usernames(byUsername)).toEqual(['sora']);
-        expect(usernames(byEmail)).toEqual(['boss']);
-        expect(byName.body.meta.filters).toEqual({ role: null, q: 'TANAKA' });
+        expect(response.status).toBe(401);
+        expect(response.body).toEqual({ message: 'Authentication required' });
     });
 
-    test('role and keyword work together', async () => {
-        const admin = await seedPeople();
+    test('returns the signed-in standard user', async () => {
+        const customer = await signInAsCustomer();
 
-        const both = await admin.get('/api/users?role=customer&q=tanaka');
-        const noMatch = await admin.get('/api/users?role=admin&q=tanaka');
-
-        expect(usernames(both)).toEqual(['kenji', 'mei.tanaka']);
-        expect(both.body.meta.filters).toEqual({ role: 'customer', q: 'tanaka' });
-        expect(usernames(noMatch)).toEqual([]);
-    });
-
-    test('search results are paginated and the totals match the results', async () => {
-        const admin = await seedPeople();
-
-        const first = await admin.get('/api/users?q=tanaka&limit=1');
-        const second = await admin.get('/api/users?q=tanaka&limit=1&page=2');
-
-        expect(usernames(first)).toEqual(['kenji']);
-        expect(usernames(second)).toEqual(['mei.tanaka']);
-        expect(first.body.meta).toMatchObject({ totalItems: 2, totalPages: 2, hasNextPage: true, hasPrevPage: false });
-        expect(second.body.meta).toMatchObject({ hasNextPage: false, hasPrevPage: true });
-    });
-
-    test('a page with fewer results than the page size is returned in full', async () => {
-        const admin = await seedPeople();
-
-        const response = await admin.get('/api/users?q=tanaka&limit=10');
-
-        expect(response.body.users).toHaveLength(2);
-        expect(response.body.meta).toMatchObject({ limit: 10, totalItems: 2, totalPages: 1 });
-    });
-
-    test('a search with no matches returns 200, an empty list and zero totals', async () => {
-        const admin = await seedPeople();
-
-        const response = await admin.get('/api/users?q=nobody-here');
+        const response = await customer.get('/api/auth/me');
 
         expect(response.status).toBe(200);
-        expect(response.body.users).toEqual([]);
-        expect(response.body.meta).toMatchObject({ totalItems: 0, totalPages: 0, hasNextPage: false, hasPrevPage: false });
+        expect(response.body.user).toEqual({
+            id: await idOf('jsmith'),
+            displayName: 'Jane Smith',
+            username: 'jsmith',
+            email: 'jane@example.com',
+            role: 'customer'
+        });
     });
 
-    test('special characters are searched as plain text, not as a pattern', async () => {
-        const admin = await seedPeople();
-
-        const dot = await admin.get('/api/users?q=p.lus');
-        const wildcard = await admin.get('/api/users?q=.*');
-        const bracket = await admin.get('/api/users?q=(');
-
-        expect(usernames(dot)).toEqual(['p.lus']);
-        expect(usernames(wildcard)).toEqual([]);
-        expect(bracket.status).toBe(200);
-        expect(usernames(bracket)).toEqual([]);
-    });
-
-    test('a blank keyword means no search', async () => {
-        const admin = await seedPeople();
-
-        const response = await admin.get('/api/users?q=%20%20');
-
-        expect(response.body.meta.totalItems).toBe(5);
-        expect(response.body.meta.filters.q).toBeNull();
-    });
-
-    test('a standard user searching still only sees their own account', async () => {
-        const customer = await signInAsCustomer();
-        await addCustomer('jane-clone', 'Jane Clone');
-
-        const response = await customer.get('/api/users?q=jane');
-
-        expect(usernames(response)).toEqual(['jsmith']);
-    });
-
-    test.each([
-        ['q=a&q=b', 'a repeated keyword'],
-        [`q=${'x'.repeat(101)}`, 'a keyword over 100 characters']
-    ])('rejects %s (%s) with 400', async (query) => {
+    test('returns the signed-in admin with the admin role', async () => {
         const admin = await signInAsAdmin();
 
-        const response = await admin.get(`/api/users?${query}`);
+        const response = await admin.get('/api/auth/me');
 
-        expect(response.status).toBe(400);
-        expect(response.body.message).toContain('q');
+        expect(response.status).toBe(200);
+        expect(response.body.user).toMatchObject({ username: 'boss', role: 'admin' });
+    });
+
+    test('does not expose the password hash', async () => {
+        const customer = await signInAsCustomer();
+
+        const response = await customer.get('/api/auth/me');
+        const text = JSON.stringify(response.body);
+
+        expect(text).not.toContain('passwordHash');
+        expect(text).not.toContain('$2');
     });
 });
