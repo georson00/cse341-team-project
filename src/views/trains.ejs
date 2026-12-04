@@ -8,6 +8,39 @@
 </section>
 
 <section class="trains-catalog">
+    <form class="trains-controls" id="trains-controls" aria-label="Search, filter, and sort trains">
+        <label for="trains-search-input">Search</label>
+        <input type="search" id="trains-search-input" name="q" placeholder="Search name, operator, route..." />
+
+        <label for="trains-type-select">Type</label>
+        <select id="trains-type-select" name="type">
+            <option value="">All Types</option>
+            <option value="Limited Express">Limited Express</option>
+            <option value="Diesel Limited Express">Diesel Limited Express</option>
+            <option value="Steam Excursion">Steam Excursion</option>
+        </select>
+
+        <label for="trains-power-select">Power Source</label>
+        <select id="trains-power-select" name="powerSource">
+            <option value="">All Power Sources</option>
+            <option value="Electric">Electric</option>
+            <option value="Diesel">Diesel</option>
+            <option value="Steam">Steam</option>
+        </select>
+
+        <label for="trains-sort-select">Sort By</label>
+        <select id="trains-sort-select" name="sort">
+            <option value="name">Name (A-Z)</option>
+            <option value="-name">Name (Z-A)</option>
+            <option value="-maxSpeedKmh">Top Speed (High-Low)</option>
+            <option value="maxSpeedKmh">Top Speed (Low-High)</option>
+            <option value="-capacity">Capacity (High-Low)</option>
+            <option value="capacity">Capacity (Low-High)</option>
+        </select>
+
+        <button type="submit" id="trains-apply-btn">Apply</button>
+        <button type="button" id="trains-reset-btn">Reset</button>
+    </form>
     <div class="trains-state" id="trains-loading">Loading trains...</div>
     <div class="trains-state trains-error" id="trains-error" hidden></div>
 

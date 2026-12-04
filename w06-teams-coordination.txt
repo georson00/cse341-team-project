@@ -1,0 +1,21 @@
+W06 Team Activity: Coordinate Automated Testing Work (Kizuna Rail)
+
+Feature Set Owners & Planned Tasks/Issues:
+- Trips API (read, write, pagination/search): [Teammate Name] — Issues/PRs: [TBD]
+- Users API (read, write, pagination/search): [Teammate Name] — Issues/PRs: [TBD]
+- Bookings API (read, write, pagination/search): [Teammate Name] — Issues/PRs: [TBD]
+- Stations API & Trip Relationships (read & trip relationships): [Teammate Name] — Issues/PRs: [TBD]
+- Schedules API & Trip Relationships (read & trip relationships): [Teammate Name] — Issues/PRs: [TBD]
+Deferred Feature Sets (if fewer than 5 active teammates): [None / list any deferred set]
+
+Shared Test Conventions:
+- Test files live in tests/*.test.js; suites use describe() per resource/endpoint and test() names state expected behavior and HTTP/data outcomes.
+- Tests use the shared MongoDB Memory Server setup (tests/global-setup.js and tests/setup.js), never load DB connection strings from .env, and avoid creating a second global setup file unless agreed by the team.
+- Each test is independent (reset/seeded cleanly via beforeEach) and looks up seeded records by stable values rather than hardcoded generated MongoDB _id values.
+- Authenticated Supertest agents sign in as standard users or administrators to test protected routes; assertions check status codes, response shapes, pagination metadata, error responses, and DB changes on write operations.
+
+Shared File Owners (Merge Before Parallel Feature PRs):
+- vitest.config.js / global-setup.js / setup.js / auth & test data helpers: [Assign Single Owner]
+
+Week 05 PR Follow-Up Plan:
+- Review remaining open W05 PRs (including PR #36), assign reviewers, verify stacked branch targets against main, and merge approved PRs before dependent W06 tests.

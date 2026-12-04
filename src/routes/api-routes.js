@@ -28,16 +28,41 @@ router.use(tripAdminApiRouter);
  * @openapi
  * /api/trains:
  *   get:
- *     summary: Get paginated trains
+ *     summary: Search, filter, sort, and paginate trains
  *     tags: [Trains]
  *     parameters:
+ *       - in: query
+ *         name: q
+ *         schema:
+ *           type: string
+ *         description: Case-insensitive keyword search across train fields.
+ *       - in: query
+ *         name: type
+ *         schema:
+ *           type: string
+ *         description: Filter by train type.
+ *       - in: query
+ *         name: powerSource
+ *         schema:
+ *           type: string
+ *         description: Filter by power source.
+ *       - in: query
+ *         name: operator
+ *         schema:
+ *           type: string
+ *         description: Filter by operator.
+ *       - in: query
+ *         name: sort
+ *         schema:
+ *           type: string
+ *           default: name
+ *         description: Sort field (name, operator, type, powerSource, maxSpeedKmh, capacity) with optional leading -.
  *       - in: query
  *         name: page
  *         schema:
  *           type: integer
  *           default: 1
  *           minimum: 1
- *         description: Page number (1-based).
  *       - in: query
  *         name: limit
  *         schema:
@@ -45,43 +70,11 @@ router.use(tripAdminApiRouter);
  *           default: 10
  *           minimum: 1
  *           maximum: 50
- *         description: Number of trains per page (max 50).
  *     responses:
  *       200:
- *         description: Paginated list of trains and pagination metadata.
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 trains:
- *                   type: array
- *                   items:
- *                     type: object
- *                 query:
- *                   type: object
- *                   properties:
- *                     page:
- *                       type: integer
- *                     limit:
- *                       type: integer
- *                 pagination:
- *                   type: object
- *                   properties:
- *                     page:
- *                       type: integer
- *                     limit:
- *                       type: integer
- *                     totalItems:
- *                       type: integer
- *                     totalPages:
- *                       type: integer
- *                     hasNextPage:
- *                       type: boolean
- *                     hasPreviousPage:
- *                       type: boolean
+ *         description: Matching trains, echoed query, and pagination metadata.
  *       400:
- *         description: Invalid pagination query parameter.
+ *         description: Invalid query or pagination parameter.
  *       500:
  *         description: Server error while fetching trains.
  */
