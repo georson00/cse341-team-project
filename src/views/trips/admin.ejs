@@ -21,7 +21,30 @@
       <button type="submit">Create Trip</button>
     </form>
 
+    <section id="trip-filters">
+      <h2>Filter Trips</h2>
+      <label>
+        Region
+        <input type="text" id="filter-region" placeholder="Enter region" />
+      </label>
+      <label>
+        Season
+        <input type="text" id="filter-season" placeholder="Enter season" />
+      </label>
+      <label>
+        Search
+        <input type="search" id="filter-search" placeholder="Search trip name or description" />
+      </label>
+      <button type="button" id="apply-filters">Apply Filters</button>
+      <button type="button" id="reset-filters">Reset</button>
+    </section>
+
     <div id="trips-container"></div>
+    <div id="pagination-controls">
+      <button type="button" id="prev-page" disabled>Previous</button>
+      <span id="page-info">Page 1</span>
+      <button type="button" id="next-page" disabled>Next</button>
+    </div>
 
     <template id="trip-item-template">
       <article class="trip-item" data-trip-id="">

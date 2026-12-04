@@ -5,10 +5,12 @@ const itemTpl = document.querySelector('#trip-item-template');
 const editTpl = document.querySelector('#trip-edit-template');
 
 let tripsById = new Map();
+let currentPage = 1;
+let totalPages = 1;
+const pageLimit = 10;
 
 function renderTrips() {
   const fragment = document.createDocumentFragment();
-
   for (const trip of tripsById.values()) {
     const clone = itemTpl.content.cloneNode(true);
     const article = clone.querySelector('.trip-item');
@@ -48,7 +50,15 @@ async function parseErrorMessage(response, fallback) {
 
 async function loadTrips() {
   try {
-    const res = await fetch('/api/trips');
+    const params = new URLSearchParams({
+      page: currentPage,
+      limit: pageLimit,
+      region: document.querySelector('#filter-region')?.value.trim() || '',
+      season: document.querySelector('#filter-season')?.value.trim() || '',
+      search: document.querySelector('#filter-search')?.value.trim() || '',
+    });
+
+    const res = await fetch(`/api/trips?${params.toString()}`);
     if (res.status === 401) {
       window.location.href = '/login';
       return;
@@ -62,14 +72,32 @@ async function loadTrips() {
       return;
     }
 
-    const trips = await res.json();
+    const data = await res.json();
+    const trips = data.trips;
+
+    if (!Array.isArray(trips)) {
+      statusEl.textContent = 'Unexpected response from trips API.';
+      return;
+    }
+
+    currentPage = data.currentPage;
+    totalPages = data.totalPages;
     tripsById = new Map(trips.map((t) => [t._id, t]));
     renderTrips();
+
+    const pageInfo = document.querySelector('#page-info');
+    const prevButton = document.querySelector('#prev-page');
+    const nextButton = document.querySelector('#next-page');
+
+    pageInfo.textContent = `Page ${currentPage} of ${totalPages}`;
+    prevButton.disabled = currentPage <= 1;
+    nextButton.disabled = currentPage >= totalPages;
+
+    statusEl.textContent = `Showing ${trips.length} of ${data.totalTrips} trips.`;
   } catch {
     statusEl.textContent = 'Network error loading trips.';
   }
 }
-
 createForm?.addEventListener('submit', async (event) => {
   event.preventDefault();
   const formData = new FormData(createForm);
@@ -165,6 +193,33 @@ container?.addEventListener('click', async (event) => {
     } catch {
       statusEl.textContent = 'Network error deleting trip.';
     }
+  }
+});
+
+document.querySelector('#apply-filters')?.addEventListener('click', () => {
+  currentPage = 1;
+  loadTrips();
+});
+
+document.querySelector('#reset-filters')?.addEventListener('click', () => {
+  document.querySelector('#filter-region').value = '';
+  document.querySelector('#filter-season').value = '';
+  document.querySelector('#filter-search').value = '';
+  currentPage = 1;
+  loadTrips();
+});
+
+document.querySelector('#prev-page')?.addEventListener('click', () => {
+  if (currentPage > 1) {
+    currentPage -= 1;
+    loadTrips();
+  }
+});
+
+document.querySelector('#next-page')?.addEventListener('click', () => {
+  if (currentPage < totalPages) {
+    currentPage += 1;
+    loadTrips();
   }
 });
 

@@ -39,8 +39,59 @@ export function renderTripAdminPage(req, res) {
 
 export async function listTripsAdmin(req, res) {
   try {
-    const trips = await Trip.find({}).sort({ name: 1 }).lean();
-    return res.status(200).json(trips);
+    const page = Number.parseInt(req.query.page ?? '1', 10);
+    const limit = Number.parseInt(req.query.limit ?? '10', 10);
+    const region = typeof req.query.region === 'string' ? req.query.region.trim() : '';
+    const season = typeof req.query.season === 'string' ? req.query.season.trim() : '';
+    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
+
+    if (!Number.isInteger(page) || page < 1 ||
+        !Number.isInteger(limit) || limit < 1 || limit > 100) {
+      return res.status(400).json({
+        message: 'Page must be at least 1 and limit must be between 1 and 100.',
+      });
+    }
+
+    if (region.length > 100 || season.length > 100 || search.length > 100) {
+      return res.status(400).json({
+        message: 'Region, season, and search must not exceed 100 characters.',
+      });
+    }
+
+    const filter = {};
+
+    if (region) {
+      filter.region = region;
+    }
+
+    if (season) {
+      filter.bestSeason = season;
+    }
+
+    if (search) {
+      const escapedSearch = search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const searchRegex = new RegExp(escapedSearch, 'i');
+      filter.$or = [
+        { name: searchRegex },
+        { description: searchRegex },
+      ];
+    }
+
+    const totalTrips = await Trip.countDocuments(filter);
+    const totalPages = Math.max(1, Math.ceil(totalTrips / limit));
+    const trips = await Trip.find(filter)
+      .sort({ name: 1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean();
+
+    return res.status(200).json({
+      trips,
+      currentPage: page,
+      itemsPerPage: limit,
+      totalTrips,
+      totalPages,
+    });
   } catch (err) {
     console.error('Error listing trips for admin:', err);
     return res.status(500).json({ message: 'Internal server error' });

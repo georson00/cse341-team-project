@@ -52,7 +52,7 @@ definition: {
   }
 },
 
-  apis: [Path.join(__dirname, 'routes', 'api-routes.js')]
+  apis: [Path.join(__dirname, 'routes', '*.js')]
 });
 
 export default swaggerSpec;
