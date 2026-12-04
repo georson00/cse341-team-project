@@ -39,8 +39,31 @@ export function renderTripAdminPage(req, res) {
 
 export async function listTripsAdmin(req, res) {
   try {
-    const trips = await Trip.find({}).sort({ name: 1 }).lean();
-    return res.status(200).json(trips);
+    const page = Number.parseInt(req.query.page ?? '1', 10);
+    const limit = Number.parseInt(req.query.limit ?? '10', 10);
+
+    if (!Number.isInteger(page) || page < 1 ||
+        !Number.isInteger(limit) || limit < 1 || limit > 100) {
+      return res.status(400).json({
+        message: 'Page must be at least 1 and limit must be between 1 and 100.',
+      });
+    }
+
+    const totalTrips = await Trip.countDocuments({});
+    const totalPages = Math.ceil(totalTrips / limit);
+    const trips = await Trip.find({})
+      .sort({ name: 1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean();
+
+    return res.status(200).json({
+      trips,
+      currentPage: page,
+      itemsPerPage: limit,
+      totalTrips,
+      totalPages,
+    });
   } catch (err) {
     console.error('Error listing trips for admin:', err);
     return res.status(500).json({ message: 'Internal server error' });
