@@ -28,11 +28,27 @@ router.use(tripAdminApiRouter);
  * @openapi
  * /api/trains:
  *   get:
- *     summary: Get all trains
+ *     summary: Get paginated trains
  *     tags: [Trains]
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           default: 1
+ *           minimum: 1
+ *         description: Page number (1-based).
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           default: 10
+ *           minimum: 1
+ *           maximum: 50
+ *         description: Number of trains per page (max 50).
  *     responses:
  *       200:
- *         description: An object containing the list of trains.
+ *         description: Paginated list of trains and pagination metadata.
  *         content:
  *           application/json:
  *             schema:
@@ -42,6 +58,30 @@ router.use(tripAdminApiRouter);
  *                   type: array
  *                   items:
  *                     type: object
+ *                 query:
+ *                   type: object
+ *                   properties:
+ *                     page:
+ *                       type: integer
+ *                     limit:
+ *                       type: integer
+ *                 pagination:
+ *                   type: object
+ *                   properties:
+ *                     page:
+ *                       type: integer
+ *                     limit:
+ *                       type: integer
+ *                     totalItems:
+ *                       type: integer
+ *                     totalPages:
+ *                       type: integer
+ *                     hasNextPage:
+ *                       type: boolean
+ *                     hasPreviousPage:
+ *                       type: boolean
+ *       400:
+ *         description: Invalid pagination query parameter.
  *       500:
  *         description: Server error while fetching trains.
  */
