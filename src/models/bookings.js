@@ -13,6 +13,44 @@ const getBookingsByPassengerEmail = async (email) => {
         .lean();
 };
 
+const getPaginatedBookings = async ({
+    page = 1,
+    pageSize = 10,
+    passengerEmail = null
+} = {}) => {
+    const filter = {};
+
+    if (passengerEmail !== null) {
+        filter['passengers.email'] =
+            passengerEmail.trim().toLowerCase();
+    }
+
+    const skip = (page - 1) * pageSize;
+
+    const [bookings, totalBookings] = await Promise.all([
+        Booking.find(filter)
+            .sort({ createdAt: -1, _id: -1 })
+            .skip(skip)
+            .limit(pageSize)
+            .lean(),
+
+        Booking.countDocuments(filter)
+    ]);
+
+    const totalPages = Math.ceil(totalBookings / pageSize);
+
+    return {
+        bookings,
+        pagination: {
+            currentPage: page,
+            pageSize,
+            totalBookings,
+            totalPages,
+            hasNextPage: page < totalPages,
+            hasPreviousPage: page > 1 && totalPages > 0
+        }
+    };
+};
 const getBookingById = async (id) => {
     return await Booking.findOne({ id }).lean();
 };
@@ -54,6 +92,7 @@ const deleteBooking = async (id, passengerEmail) => {
 export {
     getAllBookings,
     getBookingsByPassengerEmail,
+    getPaginatedBookings,
     getBookingById,
     createBooking,
     updateBooking,

@@ -166,15 +166,25 @@ router.get('/api/auth/me', requireApiLogin, getCurrentUser);
  * @openapi
  * /api/bookings:
  *   get:
- *     summary: Retrieve authorized bookings
+ *     summary: Retrieve paginated authorized bookings
  *     description: >
+ *       Returns 10 bookings per page, sorted by booking date
+ *       from newest to oldest.
  *       Administrators can retrieve all bookings.
  *       Customers can only retrieve bookings containing
  *       their authenticated email in the passenger list.
- *       Sign in at /login before accessing this endpoint.
  *     tags: [Bookings]
  *     security:
  *       - SessionCookie: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         required: false
+ *         description: Page number to retrieve.
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
  *     responses:
  *       200:
  *         description: Bookings retrieved successfully.
@@ -187,8 +197,33 @@ router.get('/api/auth/me', requireApiLogin, getCurrentUser);
  *                   type: array
  *                   items:
  *                     type: object
+ *                 pagination:
+ *                   type: object
+ *                   properties:
+ *                     currentPage:
+ *                       type: integer
+ *                       example: 1
+ *                     pageSize:
+ *                       type: integer
+ *                       example: 10
+ *                     totalBookings:
+ *                       type: integer
+ *                       example: 47
+ *                     totalPages:
+ *                       type: integer
+ *                       example: 5
+ *                     hasNextPage:
+ *                       type: boolean
+ *                       example: true
+ *                     hasPreviousPage:
+ *                       type: boolean
+ *                       example: false
+ *       400:
+ *         description: Invalid page number.
  *       401:
  *         description: Authentication required.
+ *       403:
+ *         description: User is not authorized.
  *       500:
  *         description: Server error while retrieving bookings.
  */

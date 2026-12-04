@@ -12,10 +12,18 @@ const addPassengerButton = document.getElementById('add-passenger-button');
 const cancelEditButton = document.getElementById('cancel-edit-button');
 const saveBookingButton = document.getElementById('save-booking-button');
 const editError = document.getElementById('edit-error');
+const paginationElement = document.getElementById("pagination");
+const paginationSummary = document.getElementById("pagination-summary");
+const pageIndicator = document.getElementById("page-indicator");
+const previousPageButton = document.getElementById("previous-page");
+const nextPageButton = document.getElementById("next-page");
+
 
 let currentBooking = null;
 let isSaving = false;
-
+let currentPage = 1;
+let totalPages = 0;
+let isLoadingBookings = false;
 
 const showMessage = (message, isError = false) => {
   actionMessage.textContent = message;
@@ -156,12 +164,27 @@ const openEditDialog = (booking) => {
     editDialog.showModal();
 };
 
-const loadBookings = async () => {
-    statusElement.classList.remove('error');
-  try {
-    const response = await fetch("/api/bookings", {
-      credentials: "same-origin",
-    });
+
+const loadBookings = async (page = currentPage) => {
+    if (isLoadingBookings) {
+        return;
+    }
+
+    isLoadingBookings = true;
+
+    statusElement.classList.remove("error");
+    statusElement.textContent = "Loading bookings...";
+
+    previousPageButton.disabled = true;
+    nextPageButton.disabled = true;
+
+    try {
+        const response = await fetch(
+            `/api/bookings?page=${page}`,
+            {
+                credentials: "same-origin",
+            }
+        );
 
     if (response.status === 401) {
       window.location.assign("/login");
@@ -178,17 +201,30 @@ const loadBookings = async () => {
 
     const data = await response.json();
 
-    if (!Array.isArray(data.bookings)) {
-      throw new Error("Unexpected API response");
-    }
+if (!Array.isArray(data.bookings) || !data.pagination) {
+    throw new Error("Unexpected API response");
+}
 
-    tableBody.replaceChildren();
+// Handle deletion of the last booking on a page.
+const lastAvailablePage = Math.max(
+    1,
+    data.pagination.totalPages
+);
 
-    if (data.bookings.length === 0) {
-      table.hidden = true;
-      statusElement.textContent = "No bookings found.";
-      return;
-    }
+if (page > lastAvailablePage) {
+    isLoadingBookings = false;
+    return await loadBookings(lastAvailablePage);
+}
+
+renderPagination(data.pagination);
+
+tableBody.replaceChildren();
+
+if (data.bookings.length === 0) {
+    table.hidden = true;
+    statusElement.textContent = "No bookings found.";
+    return;
+}
 
     for (const booking of data.bookings) {
       const row = document.createElement("tr");
@@ -244,13 +280,25 @@ const loadBookings = async () => {
       tableBody.appendChild(row);
     }
 
-    table.hidden = false;
-    statusElement.textContent = `${data.bookings.length} booking(s) loaded successfully.`;
-  } catch (error) {
-    console.error("Failed to load bookings:", error);
-    statusElement.textContent = "Unable to load bookings. Please try again.";
-    statusElement.classList.add("error");
-  }
+        table.hidden = false;
+
+    statusElement.textContent =
+        `${data.bookings.length} booking(s) loaded successfully.`;
+
+    } catch (error) {
+        console.error("Failed to load bookings:", error);
+
+        statusElement.textContent =
+            "Unable to load bookings. Please try again.";
+
+        statusElement.classList.add("error");
+
+        table.hidden = true;
+        paginationElement.hidden = true;
+
+    } finally {
+        isLoadingBookings = false;
+    }
 };
 
 addPassengerButton.addEventListener('click', () => {
@@ -365,6 +413,43 @@ editForm.addEventListener('submit', async (event) => {
         saveBookingButton.disabled = false;
         cancelEditButton.disabled = false;
         saveBookingButton.textContent = 'Save Changes';
+    }
+});
+
+const renderPagination = (pagination) => {
+    currentPage = pagination.currentPage;
+    totalPages = pagination.totalPages;
+
+    paginationElement.hidden = pagination.totalBookings === 0;
+
+    const firstBooking = pagination.totalBookings === 0
+        ? 0
+        : (currentPage - 1) * pagination.pageSize + 1;
+
+    const lastBooking = Math.min(
+        currentPage * pagination.pageSize,
+        pagination.totalBookings
+    );
+
+    paginationSummary.textContent =
+        `Showing ${firstBooking}–${lastBooking} of ` +
+        `${pagination.totalBookings} bookings`;
+
+    pageIndicator.textContent =
+        `Page ${currentPage} of ${totalPages}`;
+
+    previousPageButton.disabled = !pagination.hasPreviousPage;
+    nextPageButton.disabled = !pagination.hasNextPage;
+};
+previousPageButton.addEventListener("click", () => {
+    if (currentPage > 1) {
+        loadBookings(currentPage - 1);
+    }
+});
+
+nextPageButton.addEventListener("click", () => {
+    if (currentPage < totalPages) {
+        loadBookings(currentPage + 1);
     }
 });
 
