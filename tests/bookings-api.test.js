@@ -450,7 +450,7 @@ describe('Booking filtering', () => {
 
         expect(response.status).toBe(200);
         expect(response.body.bookings).toHaveLength(5);
-        expect(response.body.pagination.totalBookings).toBe(5);
+        expect(response.body.pagination.totalItems).toBe(5);
 
         expect(
             response.body.bookings.every(
@@ -469,7 +469,7 @@ describe('Booking filtering', () => {
 
         expect(response.status).toBe(200);
         expect(response.body.bookings).toHaveLength(6);
-        expect(response.body.pagination.totalBookings).toBe(6);
+        expect(response.body.pagination.totalItems).toBe(6);
 
         expect(
             response.body.bookings.every(
@@ -490,7 +490,7 @@ describe('Booking filtering', () => {
 
         expect(response.status).toBe(200);
         expect(response.body.bookings).toHaveLength(5);
-        expect(response.body.pagination.totalBookings).toBe(5);
+        expect(response.body.pagination.totalItems).toBe(5);
 
         expect(response.body.bookings[0].id)
             .toBe('FILTER-TEST-005');
@@ -514,7 +514,7 @@ describe('Booking filtering', () => {
 
         expect(response.status).toBe(200);
         expect(response.body.bookings).toHaveLength(6);
-        expect(response.body.pagination.totalBookings).toBe(6);
+        expect(response.body.pagination.totalItems).toBe(6);
 
         expect(response.body.bookings[0].id)
             .toBe('FILTER-TEST-010');
@@ -549,7 +549,7 @@ describe('Booking filtering', () => {
 
         expect(response.status).toBe(200);
         expect(response.body.bookings).toHaveLength(6);
-        expect(response.body.pagination.totalBookings).toBe(6);
+        expect(response.body.pagination.totalItems).toBe(6);
 
         expect(
             response.body.bookings.every(
@@ -583,21 +583,21 @@ describe('Booking filtering', () => {
         expect(secondPage.body.bookings).toHaveLength(5);
 
         expect(firstPage.body.pagination).toEqual({
-            currentPage: 1,
-            pageSize: 10,
-            totalBookings: 15,
+            page: 1,
+            limit: 10,
+            totalItems: 15,
             totalPages: 2,
             hasNextPage: true,
-            hasPreviousPage: false
+            hasPrevPage: false
         });
 
         expect(secondPage.body.pagination).toEqual({
-            currentPage: 2,
-            pageSize: 10,
-            totalBookings: 15,
+            page: 2,
+            limit: 10,
+            totalItems: 15,
             totalPages: 2,
             hasNextPage: false,
-            hasPreviousPage: true
+            hasPrevPage: true
         });
 
         const ids = [
@@ -619,7 +619,7 @@ describe('Booking filtering', () => {
 
         expect(response.status).toBe(200);
         expect(response.body.bookings).toHaveLength(3);
-        expect(response.body.pagination.totalBookings).toBe(3);
+        expect(response.body.pagination.totalItems).toBe(3);
 
         expect(
             response.body.bookings.every(
@@ -689,12 +689,12 @@ describe('Booking filtering', () => {
         expect(response.body.bookings).toEqual([]);
 
         expect(response.body.pagination).toEqual({
-            currentPage: 1,
-            pageSize: 10,
-            totalBookings: 0,
+            page: 1,
+            limit: 10,
+            totalItems: 0,
             totalPages: 0,
             hasNextPage: false,
-            hasPreviousPage: false
+            hasPrevPage: false
         });
     });
 });
