@@ -6,6 +6,11 @@ import {
     createBooking,
     getBookingById
 } from '../src/models/bookings.js';
+import {
+  signInAsAdmin,
+  signInAsCustomer,
+} from "./helpers/auth.js";
+
 
 // Test account credentials.
 const customer = {
@@ -83,7 +88,7 @@ const seedBookings = async () => {
     await createBooking({
         id: 'API-TEST-001',
         scheduleId: 1,
-        tripId: 'test-trip',
+        tripId: "alpine-panorama",
         ticketClass: 'standard',
         selectedDay: 'monday',
         passengers: [
@@ -99,7 +104,7 @@ const seedBookings = async () => {
     await createBooking({
         id: 'API-TEST-002',
         scheduleId: 1,
-        tripId: 'test-trip',
+        tripId: "alpine-panorama",
         ticketClass: 'standard',
         selectedDay: 'monday',
         passengers: [
@@ -203,6 +208,8 @@ describe('GET /bookings-admin', () => {
 });
 
 
+
+
 /* =========================================
  * Retrieve bookings
  * ========================================= */
@@ -213,7 +220,9 @@ describe('GET /api/bookings', () => {
             .get('/api/bookings');
 
         expect(response.status).toBe(401);
-        expect(response.body).not.toHaveProperty('bookings');
+        expect(response.body).toEqual({
+            message: 'Authentication required'
+        });
     });
 
     test('rejects legacy API key authentication', async () => {
@@ -222,43 +231,72 @@ describe('GET /api/bookings', () => {
             .set('x-admin-api-key', 'kizuna-test-admin-key');
 
         expect(response.status).toBe(401);
+        expect(response.body).toEqual({
+            message: 'Authentication required'
+        });
     });
 
     test('allows administrators to retrieve all bookings', async () => {
         await seedBookings();
 
-        const agent = await authenticate(admin, true);
-
+        const agent = await signInAsAdmin();
         const response = await agent.get('/api/bookings');
 
         expect(response.status).toBe(200);
         expect(response.body.bookings).toHaveLength(2);
 
-        expect(
-            response.body.bookings.map(booking => booking.id)
-        ).toEqual(expect.arrayContaining([
-            'API-TEST-001',
-            'API-TEST-002'
-        ]));
+        expect(response.body.bookings).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    id: 'API-TEST-001',
+                    scheduleId: 1,
+                    tripId: 'alpine-panorama',
+                    ticketClass: 'standard',
+                    selectedDay: 'monday'
+                }),
+                expect.objectContaining({
+                    id: 'API-TEST-002',
+                    scheduleId: 1,
+                    tripId: 'alpine-panorama',
+                    ticketClass: 'standard',
+                    selectedDay: 'monday'
+                })
+            ])
+        );
     });
 
     test('returns only bookings associated with the customer', async () => {
         await seedBookings();
 
-        const agent = await authenticate(customer);
+        const agent = await signInAsCustomer({
+            email: 'jane@example.com'
+        });
 
         const response = await agent.get('/api/bookings');
 
         expect(response.status).toBe(200);
         expect(response.body.bookings).toHaveLength(1);
-        expect(response.body.bookings[0].id)
-            .toBe('API-TEST-001');
+
+        expect(response.body.bookings[0]).toMatchObject({
+            id: 'API-TEST-001',
+            scheduleId: 1,
+            tripId: 'alpine-panorama',
+            ticketClass: 'standard',
+            selectedDay: 'monday',
+            passengers: [
+                expect.objectContaining({
+                    email: 'jane@example.com'
+                })
+            ]
+        });
     });
 
     test('returns an empty array for customers without bookings', async () => {
         await seedBookings();
 
-        const agent = await authenticate(otherCustomer);
+        const agent = await signInAsCustomer({
+            email: 'john@example.com'
+        });
 
         const response = await agent.get('/api/bookings');
 
@@ -267,21 +305,122 @@ describe('GET /api/bookings', () => {
     });
 
     test('revokes booking access after logout', async () => {
-        const agent = await authenticate(customer);
+        const agent = await signInAsCustomer();
 
-        expect(
-            (await agent.get('/api/bookings')).status
-        ).toBe(200);
+        const beforeLogout = await agent.get('/api/bookings');
+
+        expect(beforeLogout.status).toBe(200);
 
         const logout = await agent.post('/logout');
 
         expect(logout.status).toBe(302);
         expect(logout.headers.location).toBe('/login');
 
-        expect(
-            (await agent.get('/api/bookings')).status
-        ).toBe(401);
+        const afterLogout = await agent.get('/api/bookings');
+
+        expect(afterLogout.status).toBe(401);
+        expect(afterLogout.body).toEqual({
+            message: 'Authentication required'
+        });
     });
+});
+
+describe("GET /api/bookings/:id", () => {
+  test("rejects unauthenticated requests", async () => {
+    await seedBookings();
+
+    const response = await request(app)
+      .get("/api/bookings/API-TEST-001");
+
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({
+      message: "Authentication required",
+    });
+  });
+
+  test("allows administrators to retrieve any booking", async () => {
+    await seedBookings();
+
+    const agent = await signInAsAdmin();
+
+    for (const id of ["API-TEST-001", "API-TEST-002"]) {
+      const response = await agent.get(`/api/bookings/${id}`);
+
+      expect(response.status).toBe(200);
+      expect(response.body.booking).toMatchObject({
+        id,
+        scheduleId: 1,
+        tripId: "alpine-panorama",
+        ticketClass: "standard",
+        selectedDay: "monday",
+      });
+    }
+  });
+
+  test("allows customers to retrieve their own booking", async () => {
+    await seedBookings();
+
+    const agent = await signInAsCustomer({
+      email: "jane@example.com",
+    });
+
+    const response = await agent
+      .get("/api/bookings/API-TEST-001");
+
+    expect(response.status).toBe(200);
+    expect(response.body.booking).toMatchObject({
+      id: "API-TEST-001",
+      scheduleId: 1,
+      tripId: "alpine-panorama",
+      ticketClass: "standard",
+      selectedDay: "monday",
+      passengers: [
+        expect.objectContaining({
+          email: "jane@example.com",
+        }),
+      ],
+    });
+  });
+
+  test("prevents customers from retrieving another customer's booking", async () => {
+    await seedBookings();
+
+    const agent = await signInAsCustomer({
+      email: "jane@example.com",
+    });
+
+    const response = await agent
+      .get("/api/bookings/API-TEST-002");
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({
+      message: "Booking not found",
+    });
+  });
+
+  test("returns 404 when an administrator requests a nonexistent booking", async () => {
+    const agent = await signInAsAdmin();
+
+    const response = await agent
+      .get("/api/bookings/NONEXISTENT-BOOKING");
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({
+      message: "Booking not found",
+    });
+  });
+
+  test("returns 404 when a customer requests a nonexistent booking", async () => {
+    const agent = await signInAsCustomer();
+
+    const response = await agent
+      .get("/api/bookings/NONEXISTENT-BOOKING");
+
+    expect(response.status).toBe(404);
+    expect(response.body).toEqual({
+      message: "Booking not found",
+    });
+  });
 });
 
 describe('Booking pagination', () => {
