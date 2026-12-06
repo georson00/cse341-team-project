@@ -52,3 +52,78 @@ export async function findUserByLogin(identifier) {
 export async function verifyPassword(password, passwordHash) {
   return bcrypt.compare(password, passwordHash);
 }
+
+/* =========================================================================
+ * User admin (Feature Set 3): list, update and delete
+ * ========================================================================= */
+
+// The only user fields the user admin page ever receives (never the password hash).
+function toPublicUser(user) {
+  return {
+    id: String(user._id),
+    displayName: user.displayName,
+    username: user.username,
+    email: user.email,
+    role: user.role?.name ?? null,
+    createdAt: user.createdAt
+  };
+}
+
+/**
+ * Users for the admin page, sorted by username.
+ * Pass onlyUserId to get just one user (what a customer is allowed to see).
+ */
+export async function listUsers({ onlyUserId } = {}) {
+  const filter = onlyUserId ? { _id: onlyUserId } : {};
+
+  const users = await User.find(filter)
+    .select('-passwordHash')
+    .populate('role', 'name')
+    .sort({ username: 1, _id: 1 })
+    .lean();
+
+  return users.map(toPublicUser);
+}
+
+// One user (public fields only), or null if there is no user with this id.
+export async function findUserById(id) {
+  const user = await User.findById(id).select('-passwordHash').populate('role', 'name').lean();
+  return user ? toPublicUser(user) : null;
+}
+
+/**
+ * Updates displayName, username, email and/or role (given as a role name).
+ * Returns the updated user, or null if there is no user with this id.
+ * Throws an error with code 11000 if the username or email is already taken.
+ */
+export async function updateUser(id, changes) {
+  const update = { ...changes };
+
+  if (changes.role) {
+    // Users store the role's _id, so look the role up by name first.
+    const role = await Role.findOne({ name: changes.role });
+    if (!role) {
+      throw new Error(`Role "${changes.role}" is missing. Run "npm run db:import".`);
+    }
+    update.role = role._id;
+  }
+
+  const user = await User.findByIdAndUpdate(id, update, { new: true, runValidators: true })
+    .select('-passwordHash')
+    .populate('role', 'name')
+    .lean();
+
+  return user ? toPublicUser(user) : null;
+}
+
+// Deletes the user. Returns true if a user was deleted, false if there was none.
+export async function deleteUser(id) {
+  const deleted = await User.findByIdAndDelete(id);
+  return Boolean(deleted);
+}
+
+// How many admins exist (used to stop the last admin from being deleted).
+export async function countAdmins() {
+  const adminRole = await Role.findOne({ name: ROLE_NAMES.ADMIN });
+  return adminRole ? User.countDocuments({ role: adminRole._id }) : 0;
+}
