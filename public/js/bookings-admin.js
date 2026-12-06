@@ -417,28 +417,28 @@ editForm.addEventListener('submit', async (event) => {
 });
 
 const renderPagination = (pagination) => {
-    currentPage = pagination.currentPage;
+    currentPage = pagination.page;
     totalPages = pagination.totalPages;
 
-    paginationElement.hidden = pagination.totalBookings === 0;
+    paginationElement.hidden = pagination.totalItems === 0;
 
-    const firstBooking = pagination.totalBookings === 0
+    const firstBooking = pagination.totalItems === 0
         ? 0
-        : (currentPage - 1) * pagination.pageSize + 1;
+        : (currentPage - 1) * pagination.limit + 1;
 
     const lastBooking = Math.min(
-        currentPage * pagination.pageSize,
-        pagination.totalBookings
+        currentPage * pagination.limit,
+        pagination.totalItems
     );
 
     paginationSummary.textContent =
         `Showing ${firstBooking}–${lastBooking} of ` +
-        `${pagination.totalBookings} bookings`;
+        `${pagination.totalItems} bookings`;
 
     pageIndicator.textContent =
         `Page ${currentPage} of ${totalPages}`;
 
-    previousPageButton.disabled = !pagination.hasPreviousPage;
+    previousPageButton.disabled = !pagination.hasPrevPage;
     nextPageButton.disabled = !pagination.hasNextPage;
 };
 previousPageButton.addEventListener("click", () => {

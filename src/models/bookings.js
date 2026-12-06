@@ -42,12 +42,12 @@ const getPaginatedBookings = async ({
     return {
         bookings,
         pagination: {
-            currentPage: page,
-            pageSize,
-            totalBookings,
+            page,
+            limit: pageSize,
+            totalItems: totalBookings,
             totalPages,
             hasNextPage: page < totalPages,
-            hasPreviousPage: page > 1 && totalPages > 0
+            hasPrevPage: page > 1 && totalPages > 0
         }
     };
 };
