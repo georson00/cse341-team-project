@@ -301,12 +301,12 @@ describe('Booking pagination', () => {
             .toBe('PAGE-TEST-016');
 
         expect(response.body.pagination).toEqual({
-            currentPage: 1,
-            pageSize: 10,
-            totalBookings: 25,
+            page: 1,
+            limit: 10,
+            totalItems: 25,
             totalPages: 3,
             hasNextPage: true,
-            hasPreviousPage: false
+            hasPrevPage: false
         });
     });
 
@@ -326,12 +326,12 @@ describe('Booking pagination', () => {
             .toBe('PAGE-TEST-006');
 
         expect(response.body.pagination).toEqual({
-            currentPage: 2,
-            pageSize: 10,
-            totalBookings: 25,
+            page: 2,
+            limit: 10,
+            totalItems: 25,
             totalPages: 3,
             hasNextPage: true,
-            hasPreviousPage: true
+            hasPrevPage: true
         });
     });
 
@@ -347,7 +347,7 @@ describe('Booking pagination', () => {
         expect(response.body.pagination.hasNextPage)
             .toBe(false);
 
-        expect(response.body.pagination.hasPreviousPage)
+        expect(response.body.pagination.hasPrevPage)
             .toBe(true);
     });
 
@@ -359,7 +359,7 @@ describe('Booking pagination', () => {
 
         expect(response.status).toBe(200);
         expect(response.body.bookings).toEqual([]);
-        expect(response.body.pagination.totalBookings).toBe(25);
+        expect(response.body.pagination.totalItems).toBe(25);
         expect(response.body.pagination.totalPages).toBe(3);
     });
 
@@ -377,7 +377,7 @@ describe('Booking pagination', () => {
         expect(firstPage.body.bookings).toHaveLength(10);
         expect(secondPage.body.bookings).toHaveLength(2);
 
-        expect(firstPage.body.pagination.totalBookings).toBe(12);
+        expect(firstPage.body.pagination.totalItems).toBe(12);
         expect(firstPage.body.pagination.totalPages).toBe(2);
 
         expect(secondPage.body.pagination.hasNextPage)
@@ -429,12 +429,12 @@ describe('Booking pagination', () => {
         expect(response.body.bookings).toEqual([]);
 
         expect(response.body.pagination).toEqual({
-            currentPage: 1,
-            pageSize: 10,
-            totalBookings: 0,
+            page: 1,
+            limit: 10,
+            totalItems: 0,
             totalPages: 0,
             hasNextPage: false,
-            hasPreviousPage: false
+            hasPrevPage: false
         });
     });
 });

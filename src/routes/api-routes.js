@@ -215,13 +215,13 @@ router.get('/api/auth/me', requireApiLogin, getCurrentUser);
  *                 pagination:
  *                   type: object
  *                   properties:
- *                     currentPage:
+ *                     page:
  *                       type: integer
  *                       example: 1
- *                     pageSize:
+ *                     limit:
  *                       type: integer
  *                       example: 10
- *                     totalBookings:
+ *                     totalItems:
  *                       type: integer
  *                       example: 25
  *                     totalPages:
@@ -230,7 +230,7 @@ router.get('/api/auth/me', requireApiLogin, getCurrentUser);
  *                     hasNextPage:
  *                       type: boolean
  *                       example: true
- *                     hasPreviousPage:
+ *                     hasPrevPage:
  *                       type: boolean
  *                       example: false
  *       400:
