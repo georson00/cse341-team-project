@@ -869,145 +869,235 @@ describe('PATCH /api/bookings/:id', () => {
     test('rejects unauthenticated requests', async () => {
         await seedBookings();
 
+        const before = await getBookingById('API-TEST-001');
+
         const response = await request(app)
             .patch('/api/bookings/API-TEST-001')
             .send({ ticketClass: 'premium' });
 
         expect(response.status).toBe(401);
+        expect(response.body).toEqual({
+            message: 'Authentication required'
+        });
+
+        expect(
+            await getBookingById('API-TEST-001')
+        ).toEqual(before);
     });
 
     test('allows administrators to update any booking', async () => {
         await seedBookings();
 
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
 
         const response = await agent
             .patch('/api/bookings/API-TEST-002')
             .send({ ticketClass: 'premium' });
 
         expect(response.status).toBe(200);
-        expect(response.body.booking.ticketClass)
-            .toBe('premium');
+        expect(response.body.message)
+            .toBe('Booking updated successfully');
 
-        const booking = await getBookingById('API-TEST-002');
+        const expectedBooking = {
+            id: 'API-TEST-002',
+            scheduleId: 1,
+            tripId: 'alpine-panorama',
+            ticketClass: 'premium',
+            selectedDay: 'monday'
+        };
 
-        expect(booking.ticketClass).toBe('premium');
+        expect(response.body.booking)
+            .toMatchObject(expectedBooking);
+
+        expect(
+            await getBookingById('API-TEST-002')
+        ).toMatchObject(expectedBooking);
     });
 
     test('allows customers to update their own bookings', async () => {
         await seedBookings();
 
-        const agent = await authenticate(customer);
+        const agent = await signInAsCustomer({
+            email: 'jane@example.com'
+        });
 
         const response = await agent
             .patch('/api/bookings/API-TEST-001')
             .send({ ticketClass: 'premium' });
 
         expect(response.status).toBe(200);
+        expect(response.body.message)
+            .toBe('Booking updated successfully');
 
-        const booking = await getBookingById('API-TEST-001');
+        const expectedBooking = {
+            id: 'API-TEST-001',
+            ticketClass: 'premium',
+            passengers: [
+                expect.objectContaining({
+                    email: 'jane@example.com'
+                })
+            ]
+        };
 
-        expect(booking.ticketClass).toBe('premium');
+        expect(response.body.booking)
+            .toMatchObject(expectedBooking);
+
+        expect(
+            await getBookingById('API-TEST-001')
+        ).toMatchObject(expectedBooking);
     });
 
     test('prevents customers from updating another booking', async () => {
         await seedBookings();
 
-        const agent = await authenticate(customer);
+        const before = await getBookingById('API-TEST-002');
+
+        const agent = await signInAsCustomer({
+            email: 'jane@example.com'
+        });
 
         const response = await agent
             .patch('/api/bookings/API-TEST-002')
             .send({ ticketClass: 'premium' });
 
         expect(response.status).toBe(404);
+        expect(response.body).toEqual({
+            message: 'Booking not found'
+        });
 
-        const booking = await getBookingById('API-TEST-002');
-
-        expect(booking.ticketClass).toBe('standard');
+        expect(
+            await getBookingById('API-TEST-002')
+        ).toEqual(before);
     });
 
     test('rejects invalid ticket classes', async () => {
         await seedBookings();
 
-        const agent = await authenticate(customer);
+        const before = await getBookingById('API-TEST-001');
+
+        const agent = await signInAsCustomer({
+            email: 'jane@example.com'
+        });
 
         const response = await agent
             .patch('/api/bookings/API-TEST-001')
             .send({ ticketClass: 'invalid-class' });
 
         expect(response.status).toBe(400);
+        expect(response.body).toEqual({
+            message: 'Invalid ticket class'
+        });
+
+        expect(
+            await getBookingById('API-TEST-001')
+        ).toEqual(before);
     });
 
     test('rejects changes to protected fields', async () => {
         await seedBookings();
 
-        const agent = await authenticate(admin, true);
+        const before = await getBookingById('API-TEST-001');
+        const agent = await signInAsAdmin();
 
         const response = await agent
             .patch('/api/bookings/API-TEST-001')
             .send({ scheduleId: 999 });
 
         expect(response.status).toBe(400);
+        expect(response.body).toEqual({
+            message: 'Invalid update fields'
+        });
 
-        const booking = await getBookingById('API-TEST-001');
-
-        expect(booking.scheduleId).toBe(1);
+        expect(
+            await getBookingById('API-TEST-001')
+        ).toEqual(before);
     });
 
     test('rejects an empty passenger list', async () => {
         await seedBookings();
 
-        const agent = await authenticate(customer);
+        const before = await getBookingById('API-TEST-001');
+
+        const agent = await signInAsCustomer({
+            email: 'jane@example.com'
+        });
 
         const response = await agent
             .patch('/api/bookings/API-TEST-001')
             .send({ passengers: [] });
 
         expect(response.status).toBe(400);
+        expect(response.body).toEqual({
+            message: 'A booking requires 1 to 8 passengers'
+        });
+
+        expect(
+            await getBookingById('API-TEST-001')
+        ).toEqual(before);
     });
 
     test('rejects an empty update request', async () => {
         await seedBookings();
 
-        const agent = await authenticate(customer);
+        const before = await getBookingById('API-TEST-001');
+
+        const agent = await signInAsCustomer({
+            email: 'jane@example.com'
+        });
 
         const response = await agent
             .patch('/api/bookings/API-TEST-001')
             .send({});
 
         expect(response.status).toBe(400);
+        expect(response.body).toEqual({
+            message: 'Invalid update fields'
+        });
+
+        expect(
+            await getBookingById('API-TEST-001')
+        ).toEqual(before);
     });
 
     test('allows customers to update passenger information', async () => {
         await seedBookings();
 
-        const agent = await authenticate(customer);
+        const agent = await signInAsCustomer({
+            email: 'jane@example.com'
+        });
+
+        const passenger = {
+            firstName: 'Jane',
+            lastName: 'Smith',
+            email: 'jane@example.com',
+            phone: '5550001234'
+        };
 
         const response = await agent
             .patch('/api/bookings/API-TEST-001')
-            .send({
-                passengers: [
-                    {
-                        firstName: 'Jane',
-                        lastName: 'Smith',
-                        email: customer.email,
-                        phone: '5550001234'
-                    }
-                ]
-            });
+            .send({ passengers: [passenger] });
 
         expect(response.status).toBe(200);
+        expect(response.body.message)
+            .toBe('Booking updated successfully');
+
+        expect(response.body.booking.passengers)
+            .toMatchObject([passenger]);
 
         const booking = await getBookingById('API-TEST-001');
 
-        expect(booking.passengers[0].phone)
-            .toBe('5550001234');
+        expect(booking.passengers)
+            .toMatchObject([passenger]);
     });
 
     test('prevents customers from removing their email association', async () => {
         await seedBookings();
 
-        const agent = await authenticate(customer);
+        const before = await getBookingById('API-TEST-001');
+
+        const agent = await signInAsCustomer({
+            email: 'jane@example.com'
+        });
 
         const response = await agent
             .patch('/api/bookings/API-TEST-001')
@@ -1023,21 +1113,30 @@ describe('PATCH /api/bookings/:id', () => {
             });
 
         expect(response.status).toBe(400);
+        expect(response.body).toEqual({
+            message: 'Your email must remain associated with the booking'
+        });
 
-        const booking = await getBookingById('API-TEST-001');
-
-        expect(booking.passengers[0].email)
-            .toBe(customer.email);
+        expect(
+            await getBookingById('API-TEST-001')
+        ).toEqual(before);
     });
 
     test('returns 404 for a nonexistent booking', async () => {
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
 
         const response = await agent
             .patch('/api/bookings/DOES-NOT-EXIST')
             .send({ ticketClass: 'premium' });
 
         expect(response.status).toBe(404);
+        expect(response.body).toEqual({
+            message: 'Booking not found'
+        });
+
+        expect(
+            await getBookingById('DOES-NOT-EXIST')
+        ).toBeNull();
     });
 });
 
@@ -1050,63 +1149,114 @@ describe('DELETE /api/bookings/:id', () => {
     test('rejects unauthenticated requests', async () => {
         await seedBookings();
 
+        const before = await getBookingById('API-TEST-001');
+
         const response = await request(app)
             .delete('/api/bookings/API-TEST-001');
 
         expect(response.status).toBe(401);
+        expect(response.body).toEqual({
+            message: 'Authentication required'
+        });
+
+        expect(
+            await getBookingById('API-TEST-001')
+        ).toEqual(before);
     });
 
     test('allows administrators to delete any booking', async () => {
         await seedBookings();
 
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
 
         const response = await agent
             .delete('/api/bookings/API-TEST-002');
 
         expect(response.status).toBe(200);
+        expect(response.body).toEqual({
+            message: 'Booking deleted successfully'
+        });
 
         expect(
             await getBookingById('API-TEST-002')
         ).toBeNull();
+
+        expect(
+            await getBookingById('API-TEST-001')
+        ).not.toBeNull();
+
+        expect(
+            await getDb().collection('bookings').countDocuments()
+        ).toBe(1);
     });
 
     test('allows customers to delete their own bookings', async () => {
         await seedBookings();
 
-        const agent = await authenticate(customer);
+        const agent = await signInAsCustomer({
+            email: 'jane@example.com'
+        });
 
         const response = await agent
             .delete('/api/bookings/API-TEST-001');
 
         expect(response.status).toBe(200);
+        expect(response.body).toEqual({
+            message: 'Booking deleted successfully'
+        });
 
         expect(
             await getBookingById('API-TEST-001')
         ).toBeNull();
+
+        expect(
+            await getBookingById('API-TEST-002')
+        ).not.toBeNull();
+
+        expect(
+            await getDb().collection('bookings').countDocuments()
+        ).toBe(1);
     });
 
     test('prevents customers from deleting another booking', async () => {
         await seedBookings();
 
-        const agent = await authenticate(customer);
+        const before = await getBookingById('API-TEST-002');
+
+        const agent = await signInAsCustomer({
+            email: 'jane@example.com'
+        });
 
         const response = await agent
             .delete('/api/bookings/API-TEST-002');
 
         expect(response.status).toBe(404);
+        expect(response.body).toEqual({
+            message: 'Booking not found'
+        });
 
         expect(
             await getBookingById('API-TEST-002')
-        ).not.toBeNull();
+        ).toEqual(before);
+
+        expect(
+            await getDb().collection('bookings').countDocuments()
+        ).toBe(2);
     });
 
     test('returns 404 for a nonexistent booking', async () => {
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
 
         const response = await agent
             .delete('/api/bookings/DOES-NOT-EXIST');
 
         expect(response.status).toBe(404);
+        expect(response.body).toEqual({
+            message: 'Booking not found'
+        });
+
+        expect(
+            await getBookingById('DOES-NOT-EXIST')
+        ).toBeNull();
     });
 });
