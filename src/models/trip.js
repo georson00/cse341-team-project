@@ -15,4 +15,4 @@ const tripSchema = new mongoose.Schema({
   imageUrl: String,
 }, { collection: 'trips' });
 
-export default mongoose.model('Trip', tripSchema);
+export default mongoose.models.Trip || mongoose.model('Trip', tripSchema);
