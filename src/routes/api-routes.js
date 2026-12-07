@@ -1,5 +1,6 @@
 import { Router } from 'express';
 import { getAllTrains, getTrainById } from '../controllers/trains.js';
+import { getAllStations, getStationById, getStationTrips } from '../controllers/stations.js';
 import {
     getAllBookingsHandler,
     updateBookingHandler,
@@ -343,5 +344,59 @@ router.delete(
  * Feature Set 5: Stations
  * /api/stations, /api/stations/{id}
  * ========================================================================= */
+
+/**
+ * @openapi
+ * /api/stations:
+ *   get:
+ *     summary: Get paginated stations
+ *     tags: [Stations]
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *           default: 10
+ *     responses:
+ *       200:
+ *         description: Paginated list of stations.
+ *       400:
+ *         description: Invalid pagination parameters.
+ *       500:
+ *         description: Server error.
+ */
+router.get('/api/stations', getAllStations);
+
+/**
+ * @openapi
+ * /api/stations/{id}:
+ *   get:
+ *     summary: Get one station by ID
+ *     tags: [Stations]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         example: nagoya
+ *     responses:
+ *       200:
+ *         description: Requested station.
+ *       404:
+ *         description: Station not found.
+ *       500:
+ *         description: Server error.
+ */
+router.get('/api/stations/:id', getStationById);
+router.get('/api/stations/:id/trips', getStationTrips);
 
 export default router;
