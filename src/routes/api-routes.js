@@ -8,7 +8,7 @@ import {
 } from '../controllers/bookings.js';
 import { requireBookingAdmin } from '../middleware/requireBookingAdmin.js';
 import { getCurrentUser } from '../controllers/auth.js';
-import { requireApiLogin } from '../middleware/auth.js';
+import { requireApiLogin, requireApiRole } from '../middleware/auth.js';
 /**
  * Routes that expose JSON API endpoints.
  *
@@ -20,7 +20,6 @@ import { tripAdminApiRouter } from './trip-admin.js';
 
 const router = Router();
 
-router.use(tripAdminApiRouter);
 
 /* =========================================================================
  * Trains (example)
@@ -172,7 +171,9 @@ router.get('/api/auth/me', requireApiLogin, getCurrentUser);
  *         description: Trip created
  */
 router.get('/api/trips', getAllTrips);
-router.post('/api/trips', createTrip);
+router.get('/api/trips/:id', getTripById);
+router.use(tripAdminApiRouter);
+router.post('/api/trips', requireApiRole('admin'), createTrip);
 
 /**
  * @openapi

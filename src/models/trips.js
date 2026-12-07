@@ -1,4 +1,4 @@
-import { Trip } from './schemas/trips.js';
+import Trip from './trip.js';
 
 export async function getAllTrips() {
   return Trip.find({});
