@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { getAllTrains, getTrainById } from '../controllers/trains.js';
 import {
     getAllBookingsHandler,
+    getBookingByIdHandler,
     updateBookingHandler,
     deleteBookingHandler
 } from '../controllers/bookings.js';
@@ -243,6 +244,50 @@ router.get('/api/auth/me', requireApiLogin, getCurrentUser);
  *         description: Internal server error.
  */
 router.get('/api/bookings', requireApiLogin, getAllBookingsHandler);
+
+/**
+ * @openapi
+ * /api/bookings/{id}:
+ *   get:
+ *     summary: Retrieve a booking by confirmation ID
+ *     description: >
+ *       Administrators can retrieve any booking.
+ *       Customers can only retrieve bookings associated
+ *       with their email address.
+ *     tags: [Bookings]
+ *     security:
+ *       - SessionCookie: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         description: Booking confirmation ID.
+ *     responses:
+ *       200:
+ *         description: Booking retrieved successfully.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 booking:
+ *                   type: object
+ *       401:
+ *         description: Authentication required.
+ *       403:
+ *         description: Forbidden.
+ *       404:
+ *         description: Booking not found or inaccessible.
+ *       500:
+ *         description: Unable to retrieve booking.
+ */
+router.get(
+    '/api/bookings/:id',
+    requireApiLogin,
+    getBookingByIdHandler
+);
 
 /**
  * @openapi

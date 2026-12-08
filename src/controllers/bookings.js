@@ -336,6 +336,53 @@ return res.json(result);
   }
 };
 
+const getBookingByIdHandler = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const isAdmin = req.user.role === ROLE_NAMES.ADMIN;
+    const email = req.user.email;
+
+    // Verify authorization.
+    if (
+      !isAdmin &&
+      (req.user.role !== ROLE_NAMES.CUSTOMER ||
+        typeof email !== "string" ||
+        !email.trim())
+    ) {
+      return res.status(403).json({
+        message: "Forbidden",
+      });
+    }
+
+    const passengerEmail = isAdmin
+      ? null
+      : email.trim().toLowerCase();
+
+    const booking = await getBookingById(id);
+
+    // Prevent customers from accessing other customers' bookings.
+    if (
+      !booking ||
+      (!isAdmin &&
+        !booking.passengers.some(
+          (passenger) => passenger.email === passengerEmail,
+        ))
+    ) {
+      return res.status(404).json({
+        message: "Booking not found",
+      });
+    }
+
+    return res.status(200).json({ booking });
+  } catch (error) {
+    console.error("Error retrieving booking:", error);
+
+    return res.status(500).json({
+      message: "Unable to retrieve booking",
+    });
+  }
+};
+
 const updateBookingHandler = async (req, res) => {
   try {
     const { id } = req.params;
@@ -586,6 +633,7 @@ export {
   processBookingRequest,
   confirmationPage,
   getAllBookingsHandler,
+  getBookingByIdHandler,
   updateBookingHandler,
   deleteBookingHandler,
 };
