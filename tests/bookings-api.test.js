@@ -123,7 +123,7 @@ const seedPaginatedBookings = async () => {
         await createBooking({
             id: `PAGE-TEST-${String(i).padStart(3, '0')}`,
             scheduleId: 1,
-            tripId: 'test-trip',
+            tripId: 'alpine-panorama',
             ticketClass: 'standard',
             selectedDay: 'monday',
             createdAt: new Date(Date.UTC(2026, 0, i)),
@@ -145,7 +145,7 @@ const seedFilteredBookings = async () => {
         await createBooking({
             id: `FILTER-TEST-${String(i).padStart(3, '0')}`,
             scheduleId: 1,
-            tripId: 'test-trip',
+            tripId: 'alpine-panorama',
             ticketClass: i <= 15
                 ? 'premium'
                 : i <= 20
@@ -422,90 +422,107 @@ describe("GET /api/bookings/:id", () => {
     });
   });
 });
+const expectBookingIds = (bookings, prefix, highest, lowest) => {
+    const expectedIds = Array.from(
+        { length: highest - lowest + 1 },
+        (_, index) =>
+            `${prefix}-${String(highest - index).padStart(3, '0')}`
+    );
+
+    expect(bookings.map(booking => booking.id))
+        .toEqual(expectedIds);
+};
+
+const expectPagination = (
+    pagination,
+    page,
+    totalItems,
+    totalPages,
+    hasNextPage,
+    hasPrevPage
+) => {
+    expect(pagination).toEqual({
+        page,
+        limit: 10,
+        totalItems,
+        totalPages,
+        hasNextPage,
+        hasPrevPage
+    });
+};
 
 describe('Booking pagination', () => {
     test('returns 10 bookings by default, newest first', async () => {
         await seedPaginatedBookings();
 
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
         const response = await agent.get('/api/bookings');
 
         expect(response.status).toBe(200);
-        expect(response.body.bookings).toHaveLength(10);
 
-        expect(response.body.bookings[0].id)
-            .toBe('PAGE-TEST-025');
+        expectBookingIds(
+            response.body.bookings, 'PAGE-TEST', 25, 16
+        );
 
-        expect(response.body.bookings[9].id)
-            .toBe('PAGE-TEST-016');
-
-        expect(response.body.pagination).toEqual({
-            page: 1,
-            limit: 10,
-            totalItems: 25,
-            totalPages: 3,
-            hasNextPage: true,
-            hasPrevPage: false
-        });
+        expectPagination(
+            response.body.pagination, 1, 25, 3, true, false
+        );
     });
 
     test('returns the correct second page', async () => {
         await seedPaginatedBookings();
 
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
         const response = await agent.get('/api/bookings?page=2');
 
         expect(response.status).toBe(200);
-        expect(response.body.bookings).toHaveLength(10);
 
-        expect(response.body.bookings[0].id)
-            .toBe('PAGE-TEST-015');
+        expectBookingIds(
+            response.body.bookings, 'PAGE-TEST', 15, 6
+        );
 
-        expect(response.body.bookings[9].id)
-            .toBe('PAGE-TEST-006');
-
-        expect(response.body.pagination).toEqual({
-            page: 2,
-            limit: 10,
-            totalItems: 25,
-            totalPages: 3,
-            hasNextPage: true,
-            hasPrevPage: true
-        });
+        expectPagination(
+            response.body.pagination, 2, 25, 3, true, true
+        );
     });
 
     test('returns remaining bookings on the last page', async () => {
         await seedPaginatedBookings();
 
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
         const response = await agent.get('/api/bookings?page=3');
 
         expect(response.status).toBe(200);
-        expect(response.body.bookings).toHaveLength(5);
 
-        expect(response.body.pagination.hasNextPage)
-            .toBe(false);
+        expectBookingIds(
+            response.body.bookings, 'PAGE-TEST', 5, 1
+        );
 
-        expect(response.body.pagination.hasPrevPage)
-            .toBe(true);
+        expectPagination(
+            response.body.pagination, 3, 25, 3, false, true
+        );
     });
 
     test('returns an empty list beyond the last page', async () => {
         await seedPaginatedBookings();
 
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
         const response = await agent.get('/api/bookings?page=4');
 
         expect(response.status).toBe(200);
         expect(response.body.bookings).toEqual([]);
-        expect(response.body.pagination.totalItems).toBe(25);
-        expect(response.body.pagination.totalPages).toBe(3);
+
+        expectPagination(
+            response.body.pagination, 4, 25, 3, false, true
+        );
     });
 
     test('paginates only bookings accessible to the customer', async () => {
         await seedPaginatedBookings();
 
-        const agent = await authenticate(customer);
+        const agent = await signInAsCustomer({
+            email: customer.email
+        });
 
         const firstPage = await agent.get('/api/bookings?page=1');
         const secondPage = await agent.get('/api/bookings?page=2');
@@ -513,22 +530,26 @@ describe('Booking pagination', () => {
         expect(firstPage.status).toBe(200);
         expect(secondPage.status).toBe(200);
 
-        expect(firstPage.body.bookings).toHaveLength(10);
-        expect(secondPage.body.bookings).toHaveLength(2);
+        expectBookingIds(
+            firstPage.body.bookings, 'PAGE-TEST', 12, 3
+        );
 
-        expect(firstPage.body.pagination.totalItems).toBe(12);
-        expect(firstPage.body.pagination.totalPages).toBe(2);
+        expectBookingIds(
+            secondPage.body.bookings, 'PAGE-TEST', 2, 1
+        );
 
-        expect(secondPage.body.pagination.hasNextPage)
-            .toBe(false);
+        expectPagination(
+            firstPage.body.pagination, 1, 12, 2, true, false
+        );
+
+        expectPagination(
+            secondPage.body.pagination, 2, 12, 2, false, true
+        );
 
         const bookings = [
             ...firstPage.body.bookings,
             ...secondPage.body.bookings
         ];
-
-        expect(new Set(bookings.map(booking => booking.id)).size)
-            .toBe(12);
 
         for (const booking of bookings) {
             expect(
@@ -540,7 +561,7 @@ describe('Booking pagination', () => {
     });
 
     test('rejects invalid page numbers', async () => {
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
 
         const invalidPages = [
             '0',
@@ -557,39 +578,44 @@ describe('Booking pagination', () => {
             );
 
             expect(response.status).toBe(400);
+
+            expect(response.body).toEqual({
+                message: 'Page must be a positive integer'
+            });
         }
     });
 
     test('returns correct pagination metadata for an empty list', async () => {
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
         const response = await agent.get('/api/bookings');
 
         expect(response.status).toBe(200);
         expect(response.body.bookings).toEqual([]);
 
-        expect(response.body.pagination).toEqual({
-            page: 1,
-            limit: 10,
-            totalItems: 0,
-            totalPages: 0,
-            hasNextPage: false,
-            hasPrevPage: false
-        });
+        expectPagination(
+            response.body.pagination, 1, 0, 0, false, false
+        );
     });
 });
 
 describe('Booking filtering', () => {
     test('filters bookings by ticket class', async () => {
         await seedFilteredBookings();
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
 
         const response = await agent.get(
             '/api/bookings?ticketClass=standard'
         );
 
         expect(response.status).toBe(200);
-        expect(response.body.bookings).toHaveLength(5);
-        expect(response.body.pagination.totalItems).toBe(5);
+
+        expectBookingIds(
+            response.body.bookings, 'FILTER-TEST', 20, 16
+        );
+
+        expectPagination(
+            response.body.pagination, 1, 5, 1, false, false
+        );
 
         expect(
             response.body.bookings.every(
@@ -600,15 +626,21 @@ describe('Booking filtering', () => {
 
     test('filters bookings by start date', async () => {
         await seedFilteredBookings();
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
 
         const response = await agent.get(
             '/api/bookings?startDate=2026-11-20'
         );
 
         expect(response.status).toBe(200);
-        expect(response.body.bookings).toHaveLength(6);
-        expect(response.body.pagination.totalItems).toBe(6);
+
+        expectBookingIds(
+            response.body.bookings, 'FILTER-TEST', 25, 20
+        );
+
+        expectPagination(
+            response.body.pagination, 1, 6, 1, false, false
+        );
 
         expect(
             response.body.bookings.every(
@@ -621,18 +653,21 @@ describe('Booking filtering', () => {
 
     test('includes the entire selected end date', async () => {
         await seedFilteredBookings();
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
 
         const response = await agent.get(
             '/api/bookings?endDate=2026-11-05'
         );
 
         expect(response.status).toBe(200);
-        expect(response.body.bookings).toHaveLength(5);
-        expect(response.body.pagination.totalItems).toBe(5);
 
-        expect(response.body.bookings[0].id)
-            .toBe('FILTER-TEST-005');
+        expectBookingIds(
+            response.body.bookings, 'FILTER-TEST', 5, 1
+        );
+
+        expectPagination(
+            response.body.pagination, 1, 5, 1, false, false
+        );
 
         expect(
             response.body.bookings.every(
@@ -645,41 +680,45 @@ describe('Booking filtering', () => {
 
     test('filters bookings within an inclusive date range', async () => {
         await seedFilteredBookings();
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
 
         const response = await agent.get(
             '/api/bookings?startDate=2026-11-05&endDate=2026-11-10'
         );
 
         expect(response.status).toBe(200);
-        expect(response.body.bookings).toHaveLength(6);
-        expect(response.body.pagination.totalItems).toBe(6);
 
-        expect(response.body.bookings[0].id)
-            .toBe('FILTER-TEST-010');
+        expectBookingIds(
+            response.body.bookings, 'FILTER-TEST', 10, 5
+        );
 
-        expect(response.body.bookings[5].id)
-            .toBe('FILTER-TEST-005');
+        expectPagination(
+            response.body.pagination, 1, 6, 1, false, false
+        );
     });
 
     test('supports filtering by a single booking date', async () => {
         await seedFilteredBookings();
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
 
         const response = await agent.get(
             '/api/bookings?startDate=2026-11-10&endDate=2026-11-10'
         );
 
         expect(response.status).toBe(200);
-        expect(response.body.bookings).toHaveLength(1);
 
-        expect(response.body.bookings[0].id)
-            .toBe('FILTER-TEST-010');
+        expectBookingIds(
+            response.body.bookings, 'FILTER-TEST', 10, 10
+        );
+
+        expectPagination(
+            response.body.pagination, 1, 1, 1, false, false
+        );
     });
 
     test('combines ticket class and date filters', async () => {
         await seedFilteredBookings();
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
 
         const response = await agent.get(
             '/api/bookings?ticketClass=premium' +
@@ -687,25 +726,25 @@ describe('Booking filtering', () => {
         );
 
         expect(response.status).toBe(200);
-        expect(response.body.bookings).toHaveLength(6);
-        expect(response.body.pagination.totalItems).toBe(6);
+
+        expectBookingIds(
+            response.body.bookings, 'FILTER-TEST', 15, 10
+        );
+
+        expectPagination(
+            response.body.pagination, 1, 6, 1, false, false
+        );
 
         expect(
             response.body.bookings.every(
                 booking => booking.ticketClass === 'premium'
             )
         ).toBe(true);
-
-        expect(response.body.bookings[0].id)
-            .toBe('FILTER-TEST-015');
-
-        expect(response.body.bookings[5].id)
-            .toBe('FILTER-TEST-010');
     });
 
     test('paginates filtered bookings correctly', async () => {
         await seedFilteredBookings();
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
 
         const firstPage = await agent.get(
             '/api/bookings?ticketClass=premium&page=1'
@@ -718,38 +757,40 @@ describe('Booking filtering', () => {
         expect(firstPage.status).toBe(200);
         expect(secondPage.status).toBe(200);
 
-        expect(firstPage.body.bookings).toHaveLength(10);
-        expect(secondPage.body.bookings).toHaveLength(5);
+        expectBookingIds(
+            firstPage.body.bookings, 'FILTER-TEST', 15, 6
+        );
 
-        expect(firstPage.body.pagination).toEqual({
-            page: 1,
-            limit: 10,
-            totalItems: 15,
-            totalPages: 2,
-            hasNextPage: true,
-            hasPrevPage: false
-        });
+        expectBookingIds(
+            secondPage.body.bookings, 'FILTER-TEST', 5, 1
+        );
 
-        expect(secondPage.body.pagination).toEqual({
-            page: 2,
-            limit: 10,
-            totalItems: 15,
-            totalPages: 2,
-            hasNextPage: false,
-            hasPrevPage: true
-        });
+        expectPagination(
+            firstPage.body.pagination, 1, 15, 2, true, false
+        );
 
-        const ids = [
+        expectPagination(
+            secondPage.body.pagination, 2, 15, 2, false, true
+        );
+
+        const bookings = [
             ...firstPage.body.bookings,
             ...secondPage.body.bookings
-        ].map(booking => booking.id);
+        ];
 
-        expect(new Set(ids).size).toBe(15);
+        expect(
+            bookings.every(
+                booking => booking.ticketClass === 'premium'
+            )
+        ).toBe(true);
     });
 
     test('preserves customer authorization when filtering', async () => {
         await seedFilteredBookings();
-        const agent = await authenticate(customer);
+
+        const agent = await signInAsCustomer({
+            email: customer.email
+        });
 
         const response = await agent.get(
             '/api/bookings?ticketClass=premium' +
@@ -757,20 +798,28 @@ describe('Booking filtering', () => {
         );
 
         expect(response.status).toBe(200);
-        expect(response.body.bookings).toHaveLength(3);
-        expect(response.body.pagination.totalItems).toBe(3);
+
+        expectBookingIds(
+            response.body.bookings, 'FILTER-TEST', 12, 10
+        );
+
+        expectPagination(
+            response.body.pagination, 1, 3, 1, false, false
+        );
 
         expect(
             response.body.bookings.every(
-                booking => booking.passengers.some(
-                    passenger => passenger.email === customer.email
-                )
+                booking =>
+                    booking.ticketClass === 'premium' &&
+                    booking.passengers.some(
+                        passenger => passenger.email === customer.email
+                    )
             )
         ).toBe(true);
     });
 
     test('rejects invalid ticket classes', async () => {
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
 
         for (const value of ['invalid', 'business', '']) {
             const response = await agent.get(
@@ -778,11 +827,15 @@ describe('Booking filtering', () => {
             );
 
             expect(response.status).toBe(400);
+
+            expect(response.body).toEqual({
+                message: 'Invalid ticket class'
+            });
         }
     });
 
     test('rejects invalid booking dates', async () => {
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
 
         const invalidDates = [
             'invalid',
@@ -802,23 +855,34 @@ describe('Booking filtering', () => {
             );
 
             expect(startResponse.status).toBe(400);
+            expect(startResponse.body).toEqual({
+                message: 'Start date must be a valid YYYY-MM-DD date'
+            });
+
             expect(endResponse.status).toBe(400);
+            expect(endResponse.body).toEqual({
+                message: 'End date must be a valid YYYY-MM-DD date'
+            });
         }
     });
 
     test('rejects reversed date ranges', async () => {
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
 
         const response = await agent.get(
             '/api/bookings?startDate=2026-11-20&endDate=2026-11-10'
         );
 
         expect(response.status).toBe(400);
+
+        expect(response.body).toEqual({
+            message: 'Start date cannot be after end date'
+        });
     });
 
     test('returns correct metadata when no bookings match', async () => {
         await seedFilteredBookings();
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
 
         const response = await agent.get(
             '/api/bookings?ticketClass=first&endDate=2026-11-10'
@@ -827,14 +891,9 @@ describe('Booking filtering', () => {
         expect(response.status).toBe(200);
         expect(response.body.bookings).toEqual([]);
 
-        expect(response.body.pagination).toEqual({
-            page: 1,
-            limit: 10,
-            totalItems: 0,
-            totalPages: 0,
-            hasNextPage: false,
-            hasPrevPage: false
-        });
+        expectPagination(
+            response.body.pagination, 1, 0, 0, false, false
+        );
     });
 });
 
@@ -869,145 +928,235 @@ describe('PATCH /api/bookings/:id', () => {
     test('rejects unauthenticated requests', async () => {
         await seedBookings();
 
+        const before = await getBookingById('API-TEST-001');
+
         const response = await request(app)
             .patch('/api/bookings/API-TEST-001')
             .send({ ticketClass: 'premium' });
 
         expect(response.status).toBe(401);
+        expect(response.body).toEqual({
+            message: 'Authentication required'
+        });
+
+        expect(
+            await getBookingById('API-TEST-001')
+        ).toEqual(before);
     });
 
     test('allows administrators to update any booking', async () => {
         await seedBookings();
 
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
 
         const response = await agent
             .patch('/api/bookings/API-TEST-002')
             .send({ ticketClass: 'premium' });
 
         expect(response.status).toBe(200);
-        expect(response.body.booking.ticketClass)
-            .toBe('premium');
+        expect(response.body.message)
+            .toBe('Booking updated successfully');
 
-        const booking = await getBookingById('API-TEST-002');
+        const expectedBooking = {
+            id: 'API-TEST-002',
+            scheduleId: 1,
+            tripId: 'alpine-panorama',
+            ticketClass: 'premium',
+            selectedDay: 'monday'
+        };
 
-        expect(booking.ticketClass).toBe('premium');
+        expect(response.body.booking)
+            .toMatchObject(expectedBooking);
+
+        expect(
+            await getBookingById('API-TEST-002')
+        ).toMatchObject(expectedBooking);
     });
 
     test('allows customers to update their own bookings', async () => {
         await seedBookings();
 
-        const agent = await authenticate(customer);
+        const agent = await signInAsCustomer({
+            email: 'jane@example.com'
+        });
 
         const response = await agent
             .patch('/api/bookings/API-TEST-001')
             .send({ ticketClass: 'premium' });
 
         expect(response.status).toBe(200);
+        expect(response.body.message)
+            .toBe('Booking updated successfully');
 
-        const booking = await getBookingById('API-TEST-001');
+        const expectedBooking = {
+            id: 'API-TEST-001',
+            ticketClass: 'premium',
+            passengers: [
+                expect.objectContaining({
+                    email: 'jane@example.com'
+                })
+            ]
+        };
 
-        expect(booking.ticketClass).toBe('premium');
+        expect(response.body.booking)
+            .toMatchObject(expectedBooking);
+
+        expect(
+            await getBookingById('API-TEST-001')
+        ).toMatchObject(expectedBooking);
     });
 
     test('prevents customers from updating another booking', async () => {
         await seedBookings();
 
-        const agent = await authenticate(customer);
+        const before = await getBookingById('API-TEST-002');
+
+        const agent = await signInAsCustomer({
+            email: 'jane@example.com'
+        });
 
         const response = await agent
             .patch('/api/bookings/API-TEST-002')
             .send({ ticketClass: 'premium' });
 
         expect(response.status).toBe(404);
+        expect(response.body).toEqual({
+            message: 'Booking not found'
+        });
 
-        const booking = await getBookingById('API-TEST-002');
-
-        expect(booking.ticketClass).toBe('standard');
+        expect(
+            await getBookingById('API-TEST-002')
+        ).toEqual(before);
     });
 
     test('rejects invalid ticket classes', async () => {
         await seedBookings();
 
-        const agent = await authenticate(customer);
+        const before = await getBookingById('API-TEST-001');
+
+        const agent = await signInAsCustomer({
+            email: 'jane@example.com'
+        });
 
         const response = await agent
             .patch('/api/bookings/API-TEST-001')
             .send({ ticketClass: 'invalid-class' });
 
         expect(response.status).toBe(400);
+        expect(response.body).toEqual({
+            message: 'Invalid ticket class'
+        });
+
+        expect(
+            await getBookingById('API-TEST-001')
+        ).toEqual(before);
     });
 
     test('rejects changes to protected fields', async () => {
         await seedBookings();
 
-        const agent = await authenticate(admin, true);
+        const before = await getBookingById('API-TEST-001');
+        const agent = await signInAsAdmin();
 
         const response = await agent
             .patch('/api/bookings/API-TEST-001')
             .send({ scheduleId: 999 });
 
         expect(response.status).toBe(400);
+        expect(response.body).toEqual({
+            message: 'Invalid update fields'
+        });
 
-        const booking = await getBookingById('API-TEST-001');
-
-        expect(booking.scheduleId).toBe(1);
+        expect(
+            await getBookingById('API-TEST-001')
+        ).toEqual(before);
     });
 
     test('rejects an empty passenger list', async () => {
         await seedBookings();
 
-        const agent = await authenticate(customer);
+        const before = await getBookingById('API-TEST-001');
+
+        const agent = await signInAsCustomer({
+            email: 'jane@example.com'
+        });
 
         const response = await agent
             .patch('/api/bookings/API-TEST-001')
             .send({ passengers: [] });
 
         expect(response.status).toBe(400);
+        expect(response.body).toEqual({
+            message: 'A booking requires 1 to 8 passengers'
+        });
+
+        expect(
+            await getBookingById('API-TEST-001')
+        ).toEqual(before);
     });
 
     test('rejects an empty update request', async () => {
         await seedBookings();
 
-        const agent = await authenticate(customer);
+        const before = await getBookingById('API-TEST-001');
+
+        const agent = await signInAsCustomer({
+            email: 'jane@example.com'
+        });
 
         const response = await agent
             .patch('/api/bookings/API-TEST-001')
             .send({});
 
         expect(response.status).toBe(400);
+        expect(response.body).toEqual({
+            message: 'Invalid update fields'
+        });
+
+        expect(
+            await getBookingById('API-TEST-001')
+        ).toEqual(before);
     });
 
     test('allows customers to update passenger information', async () => {
         await seedBookings();
 
-        const agent = await authenticate(customer);
+        const agent = await signInAsCustomer({
+            email: 'jane@example.com'
+        });
+
+        const passenger = {
+            firstName: 'Jane',
+            lastName: 'Smith',
+            email: 'jane@example.com',
+            phone: '5550001234'
+        };
 
         const response = await agent
             .patch('/api/bookings/API-TEST-001')
-            .send({
-                passengers: [
-                    {
-                        firstName: 'Jane',
-                        lastName: 'Smith',
-                        email: customer.email,
-                        phone: '5550001234'
-                    }
-                ]
-            });
+            .send({ passengers: [passenger] });
 
         expect(response.status).toBe(200);
+        expect(response.body.message)
+            .toBe('Booking updated successfully');
+
+        expect(response.body.booking.passengers)
+            .toMatchObject([passenger]);
 
         const booking = await getBookingById('API-TEST-001');
 
-        expect(booking.passengers[0].phone)
-            .toBe('5550001234');
+        expect(booking.passengers)
+            .toMatchObject([passenger]);
     });
 
     test('prevents customers from removing their email association', async () => {
         await seedBookings();
 
-        const agent = await authenticate(customer);
+        const before = await getBookingById('API-TEST-001');
+
+        const agent = await signInAsCustomer({
+            email: 'jane@example.com'
+        });
 
         const response = await agent
             .patch('/api/bookings/API-TEST-001')
@@ -1023,21 +1172,30 @@ describe('PATCH /api/bookings/:id', () => {
             });
 
         expect(response.status).toBe(400);
+        expect(response.body).toEqual({
+            message: 'Your email must remain associated with the booking'
+        });
 
-        const booking = await getBookingById('API-TEST-001');
-
-        expect(booking.passengers[0].email)
-            .toBe(customer.email);
+        expect(
+            await getBookingById('API-TEST-001')
+        ).toEqual(before);
     });
 
     test('returns 404 for a nonexistent booking', async () => {
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
 
         const response = await agent
             .patch('/api/bookings/DOES-NOT-EXIST')
             .send({ ticketClass: 'premium' });
 
         expect(response.status).toBe(404);
+        expect(response.body).toEqual({
+            message: 'Booking not found'
+        });
+
+        expect(
+            await getBookingById('DOES-NOT-EXIST')
+        ).toBeNull();
     });
 });
 
@@ -1050,63 +1208,114 @@ describe('DELETE /api/bookings/:id', () => {
     test('rejects unauthenticated requests', async () => {
         await seedBookings();
 
+        const before = await getBookingById('API-TEST-001');
+
         const response = await request(app)
             .delete('/api/bookings/API-TEST-001');
 
         expect(response.status).toBe(401);
+        expect(response.body).toEqual({
+            message: 'Authentication required'
+        });
+
+        expect(
+            await getBookingById('API-TEST-001')
+        ).toEqual(before);
     });
 
     test('allows administrators to delete any booking', async () => {
         await seedBookings();
 
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
 
         const response = await agent
             .delete('/api/bookings/API-TEST-002');
 
         expect(response.status).toBe(200);
+        expect(response.body).toEqual({
+            message: 'Booking deleted successfully'
+        });
 
         expect(
             await getBookingById('API-TEST-002')
         ).toBeNull();
+
+        expect(
+            await getBookingById('API-TEST-001')
+        ).not.toBeNull();
+
+        expect(
+            await getDb().collection('bookings').countDocuments()
+        ).toBe(1);
     });
 
     test('allows customers to delete their own bookings', async () => {
         await seedBookings();
 
-        const agent = await authenticate(customer);
+        const agent = await signInAsCustomer({
+            email: 'jane@example.com'
+        });
 
         const response = await agent
             .delete('/api/bookings/API-TEST-001');
 
         expect(response.status).toBe(200);
+        expect(response.body).toEqual({
+            message: 'Booking deleted successfully'
+        });
 
         expect(
             await getBookingById('API-TEST-001')
         ).toBeNull();
+
+        expect(
+            await getBookingById('API-TEST-002')
+        ).not.toBeNull();
+
+        expect(
+            await getDb().collection('bookings').countDocuments()
+        ).toBe(1);
     });
 
     test('prevents customers from deleting another booking', async () => {
         await seedBookings();
 
-        const agent = await authenticate(customer);
+        const before = await getBookingById('API-TEST-002');
+
+        const agent = await signInAsCustomer({
+            email: 'jane@example.com'
+        });
 
         const response = await agent
             .delete('/api/bookings/API-TEST-002');
 
         expect(response.status).toBe(404);
+        expect(response.body).toEqual({
+            message: 'Booking not found'
+        });
 
         expect(
             await getBookingById('API-TEST-002')
-        ).not.toBeNull();
+        ).toEqual(before);
+
+        expect(
+            await getDb().collection('bookings').countDocuments()
+        ).toBe(2);
     });
 
     test('returns 404 for a nonexistent booking', async () => {
-        const agent = await authenticate(admin, true);
+        const agent = await signInAsAdmin();
 
         const response = await agent
             .delete('/api/bookings/DOES-NOT-EXIST');
 
         expect(response.status).toBe(404);
+        expect(response.body).toEqual({
+            message: 'Booking not found'
+        });
+
+        expect(
+            await getBookingById('DOES-NOT-EXIST')
+        ).toBeNull();
     });
 });
