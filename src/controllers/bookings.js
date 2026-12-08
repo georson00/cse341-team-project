@@ -2,8 +2,7 @@ import { getDb } from "../db/connect.js";
 import {
   createBooking,
   getBookingById,
-  getAllBookings,
-  getBookingsByPassengerEmail,
+  getPaginatedBookings,
   updateBooking,
   deleteBooking,
 } from "../models/bookings.js";
@@ -212,6 +211,7 @@ const getAllBookingsHandler = async (req, res) => {
     const isAdmin = req.user.role === ROLE_NAMES.ADMIN;
     const email = req.user.email;
 
+    // Preserve existing role-based authorization.
     if (
       !isAdmin &&
       (req.user.role !== ROLE_NAMES.CUSTOMER ||
@@ -223,13 +223,31 @@ const getAllBookingsHandler = async (req, res) => {
       });
     }
 
-    const bookings = isAdmin
-      ? await getAllBookings()
-      : await getBookingsByPassengerEmail(email);
+    // Validate the requested page.
+    const rawPage = req.query.page ?? "1";
+    const page = Number(rawPage);
+    const pageSize = 10;
 
-    return res.status(200).json({
-      bookings,
+    if (
+      typeof rawPage !== "string" ||
+      !/^[1-9]\d*$/.test(rawPage) ||
+      !Number.isSafeInteger(page) ||
+      !Number.isSafeInteger((page - 1) * pageSize)
+    ) {
+      return res.status(400).json({
+        message: "Page must be a positive integer",
+      });
+    }
+
+    // Retrieve only bookings accessible to the current user.
+    const result = await getPaginatedBookings({
+      page,
+      pageSize,
+      passengerEmail: isAdmin ? null : email,
     });
+
+    return res.status(200).json(result);
+
   } catch (error) {
     console.error("Error retrieving bookings:", error);
 

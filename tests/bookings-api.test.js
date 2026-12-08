@@ -112,6 +112,28 @@ const seedBookings = async () => {
     });
 };
 
+const seedPaginatedBookings = async () => {
+    for (let i = 1; i <= 25; i++) {
+        await createBooking({
+            id: `PAGE-TEST-${String(i).padStart(3, '0')}`,
+            scheduleId: 1,
+            tripId: 'test-trip',
+            ticketClass: 'standard',
+            selectedDay: 'monday',
+            createdAt: new Date(Date.UTC(2026, 0, i)),
+            passengers: [
+                {
+                    firstName: 'Test',
+                    lastName: 'Passenger',
+                    email: i <= 12
+                        ? customer.email
+                        : otherCustomer.email,
+                    phone: '5551234567'
+                }
+            ]
+        });
+    }
+};
 
 /* =========================================
  * Protected booking page
@@ -150,7 +172,7 @@ describe('GET /bookings-admin', () => {
         const response = await agent.get('/admin/dashboard');
 
         expect(response.status).toBe(200);
-        expect(response.text).toContain('/bookings-admin');
+        expect(response.text).toContain('href="/bookings"');
     });
 });
 
@@ -236,7 +258,184 @@ describe('GET /api/bookings', () => {
     });
 });
 
+describe('Booking pagination', () => {
+    test('returns 10 bookings by default, newest first', async () => {
+        await seedPaginatedBookings();
 
+        const agent = await authenticate(admin, true);
+        const response = await agent.get('/api/bookings');
+
+        expect(response.status).toBe(200);
+        expect(response.body.bookings).toHaveLength(10);
+
+        expect(response.body.bookings[0].id)
+            .toBe('PAGE-TEST-025');
+
+        expect(response.body.bookings[9].id)
+            .toBe('PAGE-TEST-016');
+
+        expect(response.body.pagination).toEqual({
+            page: 1,
+            limit: 10,
+            totalItems: 25,
+            totalPages: 3,
+            hasNextPage: true,
+            hasPrevPage: false
+        });
+    });
+
+    test('returns the correct second page', async () => {
+        await seedPaginatedBookings();
+
+        const agent = await authenticate(admin, true);
+        const response = await agent.get('/api/bookings?page=2');
+
+        expect(response.status).toBe(200);
+        expect(response.body.bookings).toHaveLength(10);
+
+        expect(response.body.bookings[0].id)
+            .toBe('PAGE-TEST-015');
+
+        expect(response.body.bookings[9].id)
+            .toBe('PAGE-TEST-006');
+
+        expect(response.body.pagination).toEqual({
+            page: 2,
+            limit: 10,
+            totalItems: 25,
+            totalPages: 3,
+            hasNextPage: true,
+            hasPrevPage: true
+        });
+    });
+
+    test('returns remaining bookings on the last page', async () => {
+        await seedPaginatedBookings();
+
+        const agent = await authenticate(admin, true);
+        const response = await agent.get('/api/bookings?page=3');
+
+        expect(response.status).toBe(200);
+        expect(response.body.bookings).toHaveLength(5);
+
+        expect(response.body.pagination.hasNextPage)
+            .toBe(false);
+
+        expect(response.body.pagination.hasPrevPage)
+            .toBe(true);
+    });
+
+    test('returns an empty list beyond the last page', async () => {
+        await seedPaginatedBookings();
+
+        const agent = await authenticate(admin, true);
+        const response = await agent.get('/api/bookings?page=4');
+
+        expect(response.status).toBe(200);
+        expect(response.body.bookings).toEqual([]);
+        expect(response.body.pagination.totalItems).toBe(25);
+        expect(response.body.pagination.totalPages).toBe(3);
+    });
+
+    test('paginates only bookings accessible to the customer', async () => {
+        await seedPaginatedBookings();
+
+        const agent = await authenticate(customer);
+
+        const firstPage = await agent.get('/api/bookings?page=1');
+        const secondPage = await agent.get('/api/bookings?page=2');
+
+        expect(firstPage.status).toBe(200);
+        expect(secondPage.status).toBe(200);
+
+        expect(firstPage.body.bookings).toHaveLength(10);
+        expect(secondPage.body.bookings).toHaveLength(2);
+
+        expect(firstPage.body.pagination.totalItems).toBe(12);
+        expect(firstPage.body.pagination.totalPages).toBe(2);
+
+        expect(secondPage.body.pagination.hasNextPage)
+            .toBe(false);
+
+        const bookings = [
+            ...firstPage.body.bookings,
+            ...secondPage.body.bookings
+        ];
+
+        expect(new Set(bookings.map(booking => booking.id)).size)
+            .toBe(12);
+
+        for (const booking of bookings) {
+            expect(
+                booking.passengers.some(
+                    passenger => passenger.email === customer.email
+                )
+            ).toBe(true);
+        }
+    });
+
+    test('rejects invalid page numbers', async () => {
+        const agent = await authenticate(admin, true);
+
+        const invalidPages = [
+            '0',
+            '-1',
+            'abc',
+            '1.5',
+            '',
+            '9007199254740992'
+        ];
+
+        for (const page of invalidPages) {
+            const response = await agent.get(
+                `/api/bookings?page=${page}`
+            );
+
+            expect(response.status).toBe(400);
+        }
+    });
+
+    test('returns correct pagination metadata for an empty list', async () => {
+        const agent = await authenticate(admin, true);
+        const response = await agent.get('/api/bookings');
+
+        expect(response.status).toBe(200);
+        expect(response.body.bookings).toEqual([]);
+
+        expect(response.body.pagination).toEqual({
+            page: 1,
+            limit: 10,
+            totalItems: 0,
+            totalPages: 0,
+            hasNextPage: false,
+            hasPrevPage: false
+        });
+    });
+});
+
+describe('GET /bookings', () => {
+    test('redirects unauthenticated visitors to login', async () => {
+        const response = await request(app).get('/bookings');
+
+        expect(response.status).toBe(302);
+        expect(response.headers.location).toBe('/login');
+    });
+
+    test('allows authenticated customers', async () => {
+        const agent = await authenticate(customer);
+        const response = await agent.get('/bookings');
+
+        expect(response.status).toBe(200);
+        expect(response.text).toContain('Bookings Administration');
+    });
+
+    test('allows authenticated administrators', async () => {
+        const agent = await authenticate(admin, true);
+        const response = await agent.get('/bookings');
+
+        expect(response.status).toBe(200);
+    });
+});
 /* =========================================
  * Update bookings
  * ========================================= */

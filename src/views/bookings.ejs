@@ -144,6 +144,26 @@
             border-radius: 4px;
             cursor: pointer;
         }
+        #pagination {
+    margin-top: 1.5rem;
+    text-align: center;
+}
+
+.pagination-controls {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    gap: 1rem;
+}
+
+#pagination-summary {
+    color: #475569;
+}
+
+#page-indicator {
+    font-weight: bold;
+    color: #17365d;
+}
     </style>
     <script src="/js/bookings-admin.js" defer></script>
 </head>
@@ -174,6 +194,29 @@
                 <tbody id="bookings-body"></tbody>
             </table>
         </div>
+        <nav id="pagination" aria-label="Booking pagination" hidden>
+    <p id="pagination-summary" role="status"></p>
+
+    <div class="pagination-controls">
+        <button
+            type="button"
+            id="previous-page"
+            class="action-button edit-button"
+            disabled>
+            Previous
+        </button>
+
+        <span id="page-indicator"></span>
+
+        <button
+            type="button"
+            id="next-page"
+            class="action-button edit-button"
+            disabled>
+            Next
+        </button>
+    </div>
+</nav>
         <dialog id="edit-booking-dialog">
             <form id="edit-booking-form">
                 <h2>Edit Booking</h2>
