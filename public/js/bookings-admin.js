@@ -213,7 +213,8 @@ const lastAvailablePage = Math.max(
 
 if (page > lastAvailablePage) {
     isLoadingBookings = false;
-    return await loadBookings(lastAvailablePage);
+    await loadBookings(lastAvailablePage);
+    return;
 }
 
 renderPagination(data.pagination);
