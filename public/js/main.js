@@ -146,12 +146,13 @@ const hookTrainsCatalog = async () => {
 const capitalize = (text = '') => text.charAt(0).toUpperCase() + text.slice(1);
 
 // Adds one <option> per unique value and selects the one from the URL query.
-// Trips created from /admin/trips may not have a region or season yet, so
-// empty values are skipped instead of becoming an "undefined" option.
+// Options from a previous render are removed first (the "all" option stays).
 const fillFilterOptions = (selectEl, values, selectedValue) => {
     if (!selectEl) {
         return;
     }
+
+    selectEl.querySelectorAll('option:not([value="all"])').forEach((option) => option.remove());
 
     [...new Set(values.filter(Boolean))].sort().forEach((value) => {
         const option = document.createElement('option');
@@ -161,6 +162,12 @@ const fillFilterOptions = (selectEl, values, selectedValue) => {
         selectEl.appendChild(option);
     });
 };
+
+/* =========================================================================
+ * Trip list (/trips) - loaded from /api/trips, 10 trips per page
+ * ========================================================================= */
+
+const TRIPS_PER_PAGE = 10;
 
 // Text shown when an optional trip field is missing.
 const NOT_SPECIFIED = 'Not specified';
@@ -210,28 +217,68 @@ const buildTripCard = (templateEl, trip) => {
     return card;
 };
 
-const hookTripsList = async () => {
+// Shows "Page X of Y" and enables Previous/Next using the API's pagination metadata.
+const renderTripPagination = (pagination) => {
+    const navEl = document.getElementById('trips-pagination');
+    const summaryEl = document.getElementById('trips-summary');
+    if (!navEl) {
+        return;
+    }
+
+    const { page, limit, totalItems, totalPages, hasNextPage, hasPrevPage } = pagination;
+
+    if (summaryEl) {
+        const first = (page - 1) * limit + 1;
+        const last = Math.min(page * limit, totalItems);
+        summaryEl.textContent = first <= totalItems
+            ? `Showing ${first}-${last} of ${totalItems} trips`
+            : '';
+    }
+
+    // Hide the controls when everything fits on one page.
+    navEl.hidden = totalPages <= 1 && page === 1;
+    document.getElementById('trips-page-status').textContent = `Page ${page} of ${Math.max(totalPages, 1)}`;
+    document.getElementById('trips-prev').disabled = !hasPrevPage;
+    document.getElementById('trips-next').disabled = !hasNextPage;
+    navEl.dataset.page = String(page);
+};
+
+const loadTripsPage = async () => {
     const listEl = document.getElementById('trips-list');
     const templateEl = document.getElementById('trip-card-template');
     const loadingEl = document.getElementById('trips-loading');
     const errorEl = document.getElementById('trips-error');
 
-    if (!listEl || !templateEl) {
-        return;
+    // The page and limit live in the URL (/trips?page=2) so a page can be
+    // bookmarked and the Back button works. The API validates them.
+    const params = new URLSearchParams(window.location.search);
+    const apiParams = new URLSearchParams({
+        page: params.get('page') || '1',
+        limit: params.get('limit') || String(TRIPS_PER_PAGE)
+    });
+
+    if (loadingEl) {
+        loadingEl.hidden = false;
+    }
+    if (errorEl) {
+        errorEl.hidden = true;
     }
 
     try {
-        const response = await fetch('/api/trips');
+        const response = await fetch(`/api/trips?${apiParams}`);
+        const payload = await response.json();
+
+        if (response.status === 400) {
+            throw new Error((payload.details || []).join('. ') || 'Invalid page requested.');
+        }
         if (!response.ok) {
-            throw new Error(`Failed to load trips (${response.status})`);
+            throw new Error('Unable to load trips right now. Please try again in a moment.');
         }
 
-        const payload = await response.json();
         const trips = payload.trips || [];
 
-        // The region/season selects reload the page with ?region=...&season=...
-        // (see hookRegionSorter and hookSeasonSorter), so read the filters here.
-        const params = new URLSearchParams(window.location.search);
+        // Until PR 2 moves filtering to the API, the region/season selects
+        // only filter the trips on the current page.
         const region = params.get('region');
         const season = params.get('season');
 
@@ -243,27 +290,60 @@ const hookTripsList = async () => {
         );
 
         const fragment = document.createDocumentFragment();
-
         visibleTrips.forEach((trip) => fragment.appendChild(buildTripCard(templateEl, trip)));
-
         listEl.replaceChildren(fragment);
-        if (loadingEl) {
-            loadingEl.hidden = true;
-        }
+
+        renderTripPagination(payload.pagination);
+
         if (visibleTrips.length === 0 && errorEl) {
             errorEl.hidden = false;
-            errorEl.textContent = 'No trips match the selected filters.';
+            errorEl.textContent = trips.length === 0 && payload.pagination.totalItems > 0
+                ? 'There are no trips on this page.'
+                : 'No trips match the selected filters.';
         }
     } catch (error) {
         console.error(error);
+        listEl.replaceChildren();
+        if (errorEl) {
+            errorEl.hidden = false;
+            errorEl.textContent = error.message;
+        }
+    } finally {
         if (loadingEl) {
             loadingEl.hidden = true;
         }
-        if (errorEl) {
-            errorEl.hidden = false;
-            errorEl.textContent = 'Unable to load trips right now. Please try again in a moment.';
-        }
     }
+};
+
+// Moves to another page without reloading: update the URL, then fetch again.
+const goToTripsPage = (page) => {
+    const url = new URL(window.location.href);
+    url.searchParams.set('page', String(page));
+    window.history.pushState({}, '', url);
+    loadTripsPage();
+    document.getElementById('trips-list').scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
+
+const hookTripsList = () => {
+    const listEl = document.getElementById('trips-list');
+    const templateEl = document.getElementById('trip-card-template');
+    const navEl = document.getElementById('trips-pagination');
+
+    if (!listEl || !templateEl) {
+        return;
+    }
+
+    document.getElementById('trips-prev')?.addEventListener('click', () => {
+        goToTripsPage(Number(navEl.dataset.page) - 1);
+    });
+    document.getElementById('trips-next')?.addEventListener('click', () => {
+        goToTripsPage(Number(navEl.dataset.page) + 1);
+    });
+
+    // Browser Back/Forward changes the URL, so load the page it points to.
+    window.addEventListener('popstate', loadTripsPage);
+
+    loadTripsPage();
 };
 
 document.addEventListener('DOMContentLoaded', () => {
