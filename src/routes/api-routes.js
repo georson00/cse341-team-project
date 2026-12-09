@@ -134,8 +134,10 @@ router.get('/api/auth/me', requireApiLogin, getCurrentUser);
  *       customers can only access bookings associated with their email.
  *       Results are paginated and can be filtered by ticket class
  *       and booking date range. All filters can be combined.
- *     tags:
+  *     tags:
  *       - Bookings
+ *     security:
+ *       - SessionCookie: []
  *     parameters:
  *       - in: query
  *         name: page
@@ -231,9 +233,28 @@ router.get('/api/auth/me', requireApiLogin, getCurrentUser);
  *                     hasNextPage:
  *                       type: boolean
  *                       example: true
- *                     hasPrevPage:
+  *                     hasPrevPage:
  *                       type: boolean
  *                       example: false
+ *                 filters:
+ *                   type: object
+ *                   description: Applied booking filters.
+ *                   properties:
+ *                     ticketClass:
+ *                       type: string
+ *                       nullable: true
+ *                       enum: [standard, premium, first, null]
+ *                       example: premium
+ *                     startDate:
+ *                       type: string
+ *                       format: date
+ *                       nullable: true
+ *                       example: "2026-11-01"
+ *                     endDate:
+ *                       type: string
+ *                       format: date
+ *                       nullable: true
+ *                       example: "2026-11-30"
  *       400:
  *         description: Invalid page number, ticket class, date, or date range.
  *       401:

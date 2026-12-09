@@ -229,7 +229,6 @@ const getAllBookingsHandler = async (req, res) => {
   try {
     const isAdmin = req.user.role === ROLE_NAMES.ADMIN;
     const email = req.user.email;
-
     // Preserve existing role-based authorization.
     if (
       !isAdmin &&
@@ -257,76 +256,82 @@ const getAllBookingsHandler = async (req, res) => {
         message: "Page must be a positive integer",
       });
     }
-    const {
-    ticketClass,
-    startDate,
-    endDate
-} = req.query;
 
-const allowedTicketClasses = [
-    'standard',
-    'premium',
-    'first'
-];
+    const { ticketClass, startDate, endDate } = req.query;
 
-if (
-    ticketClass !== undefined &&
-    !allowedTicketClasses.includes(ticketClass)
-) {
-    return res.status(400).json({
-        message: 'Invalid ticket class'
-    });
-}
+    const allowedTicketClasses = [
+      "standard",
+      "premium",
+      "first",
+    ];
 
-const parsedStartDate = startDate === undefined
-    ? null
-    : parseBookingDate(startDate);
+    if (
+      ticketClass !== undefined &&
+      !allowedTicketClasses.includes(ticketClass)
+    ) {
+      return res.status(400).json({
+        message: "Invalid ticket class",
+      });
+    }
 
-const parsedEndDate = endDate === undefined
-    ? null
-    : parseBookingDate(endDate);
+    const parsedStartDate =
+      startDate === undefined
+        ? null
+        : parseBookingDate(startDate);
 
-if (startDate !== undefined && !parsedStartDate) {
-    return res.status(400).json({
-        message: 'Start date must be a valid YYYY-MM-DD date'
-    });
-}
+    const parsedEndDate =
+      endDate === undefined
+        ? null
+        : parseBookingDate(endDate);
 
-if (endDate !== undefined && !parsedEndDate) {
-    return res.status(400).json({
-        message: 'End date must be a valid YYYY-MM-DD date'
-    });
-}
+    if (startDate !== undefined && !parsedStartDate) {
+      return res.status(400).json({
+        message: "Start date must be a valid YYYY-MM-DD date",
+      });
+    }
 
-if (
-    parsedStartDate &&
-    parsedEndDate &&
-    parsedStartDate > parsedEndDate
-) {
-    return res.status(400).json({
-        message: 'Start date cannot be after end date'
-    });
-}
+    if (endDate !== undefined && !parsedEndDate) {
+      return res.status(400).json({
+        message: "End date must be a valid YYYY-MM-DD date",
+      });
+    }
 
-// Include the entire selected end date.
-if (parsedEndDate) {
-    parsedEndDate.setUTCDate(
+    if (
+      parsedStartDate &&
+      parsedEndDate &&
+      parsedStartDate > parsedEndDate
+    ) {
+      return res.status(400).json({
+        message: "Start date cannot be after end date",
+      });
+    }
+
+    // Include the entire selected end date.
+    if (parsedEndDate) {
+      parsedEndDate.setUTCDate(
         parsedEndDate.getUTCDate() + 1
-    );
-}
+      );
+    }
 
     // Retrieve only bookings accessible to the current user.
     const result = await getPaginatedBookings({
-    page,
-    pageSize,
-    passengerEmail: isAdmin ? null : email,
-    ticketClass: ticketClass ?? null,
-    startDate: parsedStartDate,
-    endDate: parsedEndDate
-});
+      page,
+      pageSize,
+      passengerEmail: isAdmin ? null : email,
+      ticketClass: ticketClass ?? null,
+      startDate: parsedStartDate,
+      endDate: parsedEndDate,
+    });
 
-return res.json(result);
-
+    // Return the applied filters alongside pagination metadata.
+    return res.json({
+      ...result,
+      filters: {
+        ticketClass: ticketClass ?? null,
+        startDate: startDate ?? null,
+        endDate: endDate ?? null,
+      },
+    });
   } catch (error) {
     console.error("Error retrieving bookings:", error);
 

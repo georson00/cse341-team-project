@@ -459,6 +459,11 @@ describe('Booking pagination', () => {
         const response = await agent.get('/api/bookings');
 
         expect(response.status).toBe(200);
+        expect(response.body.filters).toEqual({
+    ticketClass: null,
+    startDate: null,
+    endDate: null
+});
 
         expectBookingIds(
             response.body.bookings, 'PAGE-TEST', 25, 16
@@ -608,6 +613,11 @@ describe('Booking filtering', () => {
         );
 
         expect(response.status).toBe(200);
+        expect(response.body.filters).toEqual({
+    ticketClass: 'standard',
+    startDate: null,
+    endDate: null
+});
 
         expectBookingIds(
             response.body.bookings, 'FILTER-TEST', 20, 16
@@ -633,6 +643,12 @@ describe('Booking filtering', () => {
         );
 
         expect(response.status).toBe(200);
+
+        expect(response.body.filters).toEqual({
+    ticketClass: null,
+    startDate: '2026-11-20',
+    endDate: null
+});
 
         expectBookingIds(
             response.body.bookings, 'FILTER-TEST', 25, 20
@@ -660,6 +676,11 @@ describe('Booking filtering', () => {
         );
 
         expect(response.status).toBe(200);
+        expect(response.body.filters).toEqual({
+    ticketClass: null,
+    startDate: null,
+    endDate: '2026-11-05'
+});
 
         expectBookingIds(
             response.body.bookings, 'FILTER-TEST', 5, 1
@@ -687,6 +708,11 @@ describe('Booking filtering', () => {
         );
 
         expect(response.status).toBe(200);
+        expect(response.body.filters).toEqual({
+    ticketClass: null,
+    startDate: '2026-11-05',
+    endDate: '2026-11-10'
+});
 
         expectBookingIds(
             response.body.bookings, 'FILTER-TEST', 10, 5
@@ -726,6 +752,11 @@ describe('Booking filtering', () => {
         );
 
         expect(response.status).toBe(200);
+                expect(response.body.filters).toEqual({
+            ticketClass: 'premium',
+            startDate: '2026-11-10',
+            endDate: '2026-11-20'
+        });
 
         expectBookingIds(
             response.body.bookings, 'FILTER-TEST', 15, 10
@@ -756,6 +787,15 @@ describe('Booking filtering', () => {
 
         expect(firstPage.status).toBe(200);
         expect(secondPage.status).toBe(200);
+
+        const expectedFilters = {
+            ticketClass: 'premium',
+            startDate: null,
+            endDate: null
+        };
+
+        expect(firstPage.body.filters).toEqual(expectedFilters);
+        expect(secondPage.body.filters).toEqual(expectedFilters);
 
         expectBookingIds(
             firstPage.body.bookings, 'FILTER-TEST', 15, 6
@@ -890,6 +930,11 @@ describe('Booking filtering', () => {
 
         expect(response.status).toBe(200);
         expect(response.body.bookings).toEqual([]);
+        expect(response.body.filters).toEqual({
+            ticketClass: 'first',
+            startDate: null,
+            endDate: '2026-11-10'
+        });
 
         expectPagination(
             response.body.pagination, 1, 0, 0, false, false
