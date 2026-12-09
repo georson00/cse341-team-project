@@ -16,13 +16,35 @@ const getBookingsByPassengerEmail = async (email) => {
 const getPaginatedBookings = async ({
     page = 1,
     pageSize = 10,
-    passengerEmail = null
+    passengerEmail = null,
+    ticketClass = null,
+    startDate = null,
+    endDate = null
 } = {}) => {
     const filter = {};
 
+    // Restrict bookings to the authenticated customer.
     if (passengerEmail !== null) {
         filter['passengers.email'] =
             passengerEmail.trim().toLowerCase();
+    }
+
+    // Filter by ticket class.
+    if (ticketClass !== null) {
+        filter.ticketClass = ticketClass;
+    }
+
+    // Filter by booking date range.
+    if (startDate !== null || endDate !== null) {
+        filter.createdAt = {};
+
+        if (startDate !== null) {
+            filter.createdAt.$gte = startDate;
+        }
+
+        if (endDate !== null) {
+            filter.createdAt.$lt = endDate;
+        }
     }
 
     const skip = (page - 1) * pageSize;

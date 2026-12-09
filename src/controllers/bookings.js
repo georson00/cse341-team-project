@@ -205,12 +205,30 @@ const confirmationPage = async (req, res) => {
     return res.status(500).send("Unable to load booking confirmation");
   }
 };
+const parseBookingDate = (value) => {
+    if (
+        typeof value !== 'string' ||
+        !/^\d{4}-\d{2}-\d{2}$/.test(value)
+    ) {
+        return null;
+    }
+
+    const date = new Date(`${value}T00:00:00.000Z`);
+
+    if (
+        Number.isNaN(date.getTime()) ||
+        date.toISOString().slice(0, 10) !== value
+    ) {
+        return null;
+    }
+
+    return date;
+};
 
 const getAllBookingsHandler = async (req, res) => {
   try {
     const isAdmin = req.user.role === ROLE_NAMES.ADMIN;
     const email = req.user.email;
-
     // Preserve existing role-based authorization.
     if (
       !isAdmin &&
@@ -239,20 +257,133 @@ const getAllBookingsHandler = async (req, res) => {
       });
     }
 
+    const { ticketClass, startDate, endDate } = req.query;
+
+    const allowedTicketClasses = [
+      "standard",
+      "premium",
+      "first",
+    ];
+
+    if (
+      ticketClass !== undefined &&
+      !allowedTicketClasses.includes(ticketClass)
+    ) {
+      return res.status(400).json({
+        message: "Invalid ticket class",
+      });
+    }
+
+    const parsedStartDate =
+      startDate === undefined
+        ? null
+        : parseBookingDate(startDate);
+
+    const parsedEndDate =
+      endDate === undefined
+        ? null
+        : parseBookingDate(endDate);
+
+    if (startDate !== undefined && !parsedStartDate) {
+      return res.status(400).json({
+        message: "Start date must be a valid YYYY-MM-DD date",
+      });
+    }
+
+    if (endDate !== undefined && !parsedEndDate) {
+      return res.status(400).json({
+        message: "End date must be a valid YYYY-MM-DD date",
+      });
+    }
+
+    if (
+      parsedStartDate &&
+      parsedEndDate &&
+      parsedStartDate > parsedEndDate
+    ) {
+      return res.status(400).json({
+        message: "Start date cannot be after end date",
+      });
+    }
+
+    // Include the entire selected end date.
+    if (parsedEndDate) {
+      parsedEndDate.setUTCDate(
+        parsedEndDate.getUTCDate() + 1
+      );
+    }
+
     // Retrieve only bookings accessible to the current user.
     const result = await getPaginatedBookings({
       page,
       pageSize,
       passengerEmail: isAdmin ? null : email,
+      ticketClass: ticketClass ?? null,
+      startDate: parsedStartDate,
+      endDate: parsedEndDate,
     });
 
-    return res.status(200).json(result);
-
+    // Return the applied filters alongside pagination metadata.
+    return res.json({
+      ...result,
+      filters: {
+        ticketClass: ticketClass ?? null,
+        startDate: startDate ?? null,
+        endDate: endDate ?? null,
+      },
+    });
   } catch (error) {
     console.error("Error retrieving bookings:", error);
 
     return res.status(500).json({
       message: "Unable to retrieve bookings",
+    });
+  }
+};
+
+const getBookingByIdHandler = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const isAdmin = req.user.role === ROLE_NAMES.ADMIN;
+    const email = req.user.email;
+
+    // Verify authorization.
+    if (
+      !isAdmin &&
+      (req.user.role !== ROLE_NAMES.CUSTOMER ||
+        typeof email !== "string" ||
+        !email.trim())
+    ) {
+      return res.status(403).json({
+        message: "Forbidden",
+      });
+    }
+
+    const passengerEmail = isAdmin
+      ? null
+      : email.trim().toLowerCase();
+
+    const booking = await getBookingById(id);
+
+    // Prevent customers from accessing other customers' bookings.
+    if (
+      !booking ||
+      (!isAdmin &&
+        !booking.passengers.some(
+          (passenger) => passenger.email === passengerEmail,
+        ))
+    ) {
+      return res.status(404).json({
+        message: "Booking not found",
+      });
+    }
+
+    return res.status(200).json({ booking });
+  } catch (error) {
+    console.error("Error retrieving booking:", error);
+
+    return res.status(500).json({
+      message: "Unable to retrieve booking",
     });
   }
 };
@@ -507,6 +638,7 @@ export {
   processBookingRequest,
   confirmationPage,
   getAllBookingsHandler,
+  getBookingByIdHandler,
   updateBookingHandler,
   deleteBookingHandler,
 };
