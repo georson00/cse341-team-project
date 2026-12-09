@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { getAllTrains, getTrainById } from '../controllers/trains.js';
 import { getAllTrips, getTripById } from '../controllers/trips.js';
+import { getSchedulesForTrip, getSchedulesForTripAndMonth } from '../controllers/schedules.js';
 import {
     getAllBookingsHandler,
     updateBookingHandler,
@@ -249,8 +250,61 @@ router.get('/api/trips/:id', getTripById);
 
 /* =========================================================================
  * Feature Set 2: Schedules
- * /api/trips/{id}/schedules, /api/trips/{id}/schedules?month={month}
  * ========================================================================= */
+
+/**
+ * @openapi
+ * /api/trips/{id}/schedules:
+ *   get:
+ *     summary: Get schedules for a trip, optionally filtered by month
+ *     description: >
+ *       Schedules only store days of the week, so the month filter uses the
+ *       trip's operating months. If the trip does not run in the requested
+ *       month, an empty list is returned.
+ *     tags: [Schedules]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: The trip's id, like alpine-panorama.
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: month
+ *         required: false
+ *         description: Month number, 1 (January) to 12 (December).
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 12
+ *     responses:
+ *       200:
+ *         description: Schedules for the trip (an empty list if it does not run that month).
+ *       400:
+ *         description: The month is not a whole number from 1 to 12.
+ *         content:
+ *           application/json:
+ *             example:
+ *               message: month must be a whole number from 1 to 12.
+ *       404:
+ *         description: Trip not found.
+ *         content:
+ *           application/json:
+ *             example:
+ *               message: Trip not found
+ *       500:
+ *         description: Server error.
+ *         content:
+ *           application/json:
+ *             example:
+ *               message: Internal server error
+ */
+router.get('/api/trips/:id/schedules', (req, res, next) => {
+  if (req.query.month !== undefined) {
+    return getSchedulesForTripAndMonth(req, res, next);
+  }
+  return getSchedulesForTrip(req, res, next);
+});
 
 /* =========================================================================
  * Feature Set 3: Bookings
