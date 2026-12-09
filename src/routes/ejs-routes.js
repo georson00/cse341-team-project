@@ -27,6 +27,7 @@ import {
     logout,
     adminDashboardPage
 } from '../controllers/auth.js';
+import { usersAdminPage } from '../controllers/users.js';
 import { requireAdminPage } from '../middleware/requireAdminPage.js'
 import { ROLE_NAMES } from '../models/schemas/roles.js';
 
@@ -68,6 +69,13 @@ router.post('/logout', logout);
 
 // Admin Dashboard: signed out -> /login, signed in without admin role -> 403
 router.get('/admin/dashboard', requirePageRole(ROLE_NAMES.ADMIN), adminDashboardPage);
+
+/* =========================================================================
+ * W04 Feature Set 3: Protected User Admin Page
+ * ========================================================================= */
+
+// User admin page: signed out -> /login. Admins see everyone; everyone else sees their own account.
+router.get('/users', requirePageLogin, usersAdminPage);
 
 /* =========================================================================
  * Feature Set 1: Trips (trip list and trip details pages)
