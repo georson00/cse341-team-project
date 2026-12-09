@@ -56,7 +56,7 @@ export async function getAllStations(req, res) {
       filter: {},
       page,
       limit,
-      sort: { name: 1 },
+      sort: { name: 1, _id: 1},
     });
 
     const totalPages =
@@ -71,7 +71,7 @@ export async function getAllStations(req, res) {
         totalItems,
         totalPages,
         hasNextPage: page < totalPages,
-        hasPreviousPage: page > 1 && totalPages > 0,
+        hasPrevPage: page > 1 && totalPages > 0,
       },
     });
   } catch (error) {

@@ -546,6 +546,41 @@ router.get('/api/stations', getAllStations);
  *         description: Server error.
  */
 router.get('/api/stations/:id', getStationById);
+
+/**
+ * @openapi
+ * /api/stations/{id}/trips:
+ *   get:
+ *     summary: Get trips associated with a station
+ *     description: Returns trips that depart from or arrive at the specified station.
+ *     tags: [Stations]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         example: nagoya
+ *     responses:
+ *       200:
+ *         description: Station and associated trips.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 station:
+ *                   type: object
+ *                 trips:
+ *                   type: array
+ *                   items:
+ *                     type: object
+ *       404:
+ *         description: Station not found.
+ *       500:
+ *         description: Server error.
+ */
 router.get('/api/stations/:id/trips', getStationTrips);
+
 
 export default router;
