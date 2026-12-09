@@ -142,7 +142,8 @@ describe('GET /api/users pagination', () => {
       hasNextPage: true,
       hasPrevPage: false,
       sort: 'username',
-      order: 'asc'
+      order: 'asc',
+      filters: { role: null, q: null }
     });
   });
 
