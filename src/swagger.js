@@ -47,6 +47,18 @@ definition: {
         properties: {
           message: { type: 'string', example: 'Authentication required' }
         }
+      },
+      UserAdminItem: {
+        type: 'object',
+        description: 'A user as shown on the user admin page. Never includes the password hash.',
+        properties: {
+          id: { type: 'string', example: '665f1c2e9b1e8a0012345678' },
+          displayName: { type: 'string', example: 'Jane Smith' },
+          username: { type: 'string', example: 'jsmith' },
+          email: { type: 'string', example: 'jane@example.com' },
+          role: { type: 'string', enum: ['customer', 'admin'] },
+          createdAt: { type: 'string', format: 'date-time' }
+        }
       }
     }
   }

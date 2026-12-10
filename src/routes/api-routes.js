@@ -10,6 +10,7 @@ import {
 } from '../controllers/bookings.js';
 import { getCurrentUser } from '../controllers/auth.js';
 import { requireApiLogin } from '../middleware/auth.js';
+import { deleteUserById, getUsers, updateUserById } from '../controllers/users.js';
 
 /**
  * Routes that expose JSON API endpoints.
@@ -150,6 +151,239 @@ router.get('/api/trains/:id', getTrainById);
  *             example: { message: Authentication required }
  */
 router.get('/api/auth/me', requireApiLogin, getCurrentUser);
+
+/* =========================================================================
+ * W04 Feature Set 3: Protected User Admin Page
+ * /api/users, /api/users/{id}
+ * ========================================================================= */
+
+/**
+ * @openapi
+ * /api/users:
+ *   get:
+ *     summary: List users, one page at a time
+ *     description: >
+ *       Sign in first. Admins get one page of all users (10 per page by
+ *       default, sorted by username). Everyone else gets only their own
+ *       account. The response includes metadata about the query. Password
+ *       hashes are never returned. Asking for a page past the last one returns
+ *       an empty users list with the same metadata.
+ *     tags: [Users]
+ *     security:
+ *       - SessionCookie: []
+ *     parameters:
+ *       - in: query
+ *         name: page
+ *         description: Page number, starting at 1.
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           default: 1
+ *       - in: query
+ *         name: limit
+ *         description: Users per page.
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 50
+ *           default: 10
+ *       - in: query
+ *         name: sort
+ *         description: Field to sort by.
+ *         schema:
+ *           type: string
+ *           enum: [username, displayName, email, createdAt]
+ *           default: username
+ *       - in: query
+ *         name: order
+ *         description: Sort direction.
+ *         schema:
+ *           type: string
+ *           enum: [asc, desc]
+ *           default: asc
+ *     responses:
+ *       200:
+ *         description: One page of users plus query metadata.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 users:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/UserAdminItem'
+ *                 meta:
+ *                   type: object
+ *                   properties:
+ *                     page:
+ *                       type: integer
+ *                       example: 1
+ *                     limit:
+ *                       type: integer
+ *                       example: 10
+ *                     totalItems:
+ *                       type: integer
+ *                       example: 25
+ *                     totalPages:
+ *                       type: integer
+ *                       example: 3
+ *                     hasNextPage:
+ *                       type: boolean
+ *                       example: true
+ *                     hasPrevPage:
+ *                       type: boolean
+ *                       example: false
+ *                     sort:
+ *                       type: string
+ *                       example: username
+ *                     order:
+ *                       type: string
+ *                       example: asc
+ *       400:
+ *         description: A query parameter is invalid.
+ *         content:
+ *           application/json:
+ *             example:
+ *               message: limit must be a whole number from 1 to 50.
+ *               errors: [limit must be a whole number from 1 to 50.]
+ *       401:
+ *         description: Not signed in.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/AuthError'
+ *       500:
+ *         description: Server error while listing users.
+ */
+router.get('/api/users', requireApiLogin, getUsers);
+
+/**
+ * @openapi
+ * /api/users/{id}:
+ *   put:
+ *     summary: Update a user
+ *     description: >
+ *       Sign in first. You can update your own account, and admins can update
+ *       any account. Send only the fields you want to change. Only admins can
+ *       change a role, and nobody can change their own role.
+ *     tags: [Users]
+ *     security:
+ *       - SessionCookie: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: The user's id.
+ *         schema:
+ *           type: string
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               displayName:
+ *                 type: string
+ *                 maxLength: 60
+ *                 example: Jane Smith
+ *               username:
+ *                 type: string
+ *                 description: 3-30 characters - letters, numbers, dots, dashes or underscores.
+ *                 example: jsmith
+ *               email:
+ *                 type: string
+ *                 format: email
+ *                 example: jane@example.com
+ *               role:
+ *                 type: string
+ *                 enum: [customer, admin]
+ *                 description: Admins only.
+ *     responses:
+ *       200:
+ *         description: The updated user.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 user:
+ *                   $ref: '#/components/schemas/UserAdminItem'
+ *       400:
+ *         description: Invalid id, invalid fields, nothing to update, or an admin trying to change their own role.
+ *         content:
+ *           application/json:
+ *             example:
+ *               message: "email must be a valid email address."
+ *       401:
+ *         description: Not signed in.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/AuthError'
+ *       403:
+ *         description: Updating someone else's account without being an admin, or a non-admin trying to change a role.
+ *         content:
+ *           application/json:
+ *             example:
+ *               message: Forbidden
+ *       404:
+ *         description: User not found.
+ *       409:
+ *         description: That username or email is already in use.
+ *         content:
+ *           application/json:
+ *             example:
+ *               message: That username is already in use
+ *       500:
+ *         description: Server error while updating the user.
+ *   delete:
+ *     summary: Delete a user
+ *     description: >
+ *       Sign in first. You can delete your own account (which also signs you
+ *       out), and admins can delete any account. The last remaining admin
+ *       cannot be deleted.
+ *     tags: [Users]
+ *     security:
+ *       - SessionCookie: []
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: The user's id.
+ *         schema:
+ *           type: string
+ *     responses:
+ *       204:
+ *         description: The user was deleted. There is no response body.
+ *       400:
+ *         description: Invalid user id.
+ *       401:
+ *         description: Not signed in.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/AuthError'
+ *       403:
+ *         description: Deleting someone else's account without being an admin.
+ *         content:
+ *           application/json:
+ *             example:
+ *               message: Forbidden
+ *       404:
+ *         description: User not found.
+ *       409:
+ *         description: This is the last admin, so it cannot be deleted.
+ *         content:
+ *           application/json:
+ *             example:
+ *               message: You cannot delete the last admin
+ *       500:
+ *         description: Server error while deleting the user.
+ */
+router.put('/api/users/:id', requireApiLogin, updateUserById);
+router.delete('/api/users/:id', requireApiLogin, deleteUserById);
 
 /* =========================================================================
  * Feature Set 1: Trips
