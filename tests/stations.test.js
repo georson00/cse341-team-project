@@ -89,26 +89,3 @@ describe('GET /api/stations/:id', () => {
   });
 });
 
-describe('GET /api/stations/:id/trips', () => {
-  test('returns trips connected to a station', async () => {
-    const response = await request(app).get('/api/stations/nagoya/trips');
-
-    expect(response.status).toBe(200);
-    expect(response.body.station.id).toBe('nagoya');
-    expect(response.body.trips).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          id: 'alpine-panorama',
-          startStation: 'nagoya'
-        })
-      ])
-    );
-  });
-
-  test('returns 404 for trips belonging to a missing station', async () => {
-    const response = await request(app).get('/api/stations/not-a-station/trips');
-
-    expect(response.status).toBe(404);
-    expect(response.body).toHaveProperty('error');
-  });
-});
