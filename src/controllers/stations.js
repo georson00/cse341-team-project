@@ -103,4 +103,32 @@ export async function getStationTrips(req, res) {
   }
 }
 
+export async function getTripStations(req, res) {
+  try {
+    const trip = await Trip.findOne({ id: req.params.id }).lean();
+
+    if (!trip) {
+      return res.status(404).json({ error: "Trip not found" });
+    }
+
+    const [startStation, endStation] = await Promise.all([
+      findStationById(trip.startStation),
+      findStationById(trip.endStation),
+    ]);
+
+    if (!startStation || !endStation) {
+      return res.status(404).json({ error: "Trip station not found" });
+    }
+
+    return res.status(200).json({
+      trip,
+      startStation,
+      endStation,
+    });
+  } catch (error) {
+    console.error("Error fetching trip stations:", error);
+    return res.status(500).json({ error: "Failed to fetch trip stations" });
+  }
+}
+
 

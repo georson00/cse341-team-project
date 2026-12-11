@@ -89,3 +89,23 @@ describe('GET /api/stations/:id', () => {
   });
 });
 
+describe('GET /api/trips/:id/stations', () => {
+  test('returns a trip with its origin and destination stations', async () => {
+    const response = await request(app).get(
+      '/api/trips/alpine-panorama/stations'
+    );
+
+    expect(response.status).toBe(200);
+    expect(response.body.trip.id).toBe('alpine-panorama');
+    expect(response.body.startStation.id).toBe('nagoya');
+    expect(response.body.endStation.id).toBe('toyama');
+  });
+
+  test('returns 404 for a missing trip', async () => {
+    const response = await request(app).get(
+      '/api/trips/not-a-trip/stations'
+    );
+
+    expect(response.status).toBe(404);
+  });
+});

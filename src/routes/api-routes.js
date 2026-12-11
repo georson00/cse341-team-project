@@ -1,6 +1,11 @@
 import { Router } from 'express';
 import { getAllTrains, getTrainById } from '../controllers/trains.js';
-import { getAllStations, getStationById, getStationTrips } from '../controllers/stations.js';
+import {
+  getAllStations,
+  getStationById,
+  getStationTrips,
+  getTripStations
+} from '../controllers/stations.js';
 import {
     getAllBookingsHandler,
     updateBookingHandler,
@@ -398,5 +403,5 @@ router.get('/api/stations', getAllStations);
  */
 router.get('/api/stations/:id', getStationById);
 router.get('/api/stations/:id/trips', getStationTrips);
-
+router.get('/api/trips/:id/stations', getTripStations);
 export default router;
