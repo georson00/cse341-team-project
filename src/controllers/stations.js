@@ -1,7 +1,10 @@
+
 import {
   getStationById as findStationById,
   getAllStations as findAllStations,
 } from "../models/stations.js";
+
+import Trip from "../models/trip.js";
 
 const DEFAULT_PAGE = 1;
 const DEFAULT_LIMIT = 10;
@@ -23,6 +26,7 @@ function parsePositiveInt(rawValue, fallbackValue) {
   return parsed;
 }
 
+// Get one station by ID
 export async function getStationById(req, res) {
   try {
     const { id } = req.params;
@@ -39,6 +43,7 @@ export async function getStationById(req, res) {
   }
 }
 
+// Get all stations with pagination
 export async function getAllStations(req, res) {
   try {
     const page = parsePositiveInt(req.query.page, DEFAULT_PAGE);
@@ -54,7 +59,7 @@ export async function getAllStations(req, res) {
       filter: {},
       page,
       limit,
-      sort: { name: 1 },
+      sort: { name: 1, _id: 1 },
     });
 
     const totalPages =
@@ -69,7 +74,7 @@ export async function getAllStations(req, res) {
         totalItems,
         totalPages,
         hasNextPage: page < totalPages,
-        hasPreviousPage: page > 1 && totalPages > 0,
+        hasPrevPage: page > 1 && totalPages > 0,
       },
     });
   } catch (error) {
@@ -78,8 +83,7 @@ export async function getAllStations(req, res) {
   }
 }
 
-import Trip from "../models/trip.js";
-
+// Get trips connected to a station
 export async function getStationTrips(req, res) {
   try {
     const { id } = req.params;
@@ -103,6 +107,7 @@ export async function getStationTrips(req, res) {
   }
 }
 
+// Get a trip with its origin and destination stations
 export async function getTripStations(req, res) {
   try {
     const trip = await Trip.findOne({ id: req.params.id }).lean();
@@ -130,5 +135,3 @@ export async function getTripStations(req, res) {
     return res.status(500).json({ error: "Failed to fetch trip stations" });
   }
 }
-
-

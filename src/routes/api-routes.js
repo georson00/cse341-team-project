@@ -1,18 +1,27 @@
+
 import { Router } from 'express';
+
 import { getAllTrains, getTrainById } from '../controllers/trains.js';
+import { getAllTrips, getTripById } from '../controllers/trips.js';
+import {
+  getSchedulesForTrip,
+  getSchedulesForTripAndMonth,
+} from '../controllers/schedules.js';
 import {
   getAllStations,
   getStationById,
   getStationTrips,
-  getTripStations
+  getTripStations,
 } from '../controllers/stations.js';
 import {
-    getAllBookingsHandler,
-    updateBookingHandler,
-    deleteBookingHandler
+  getAllBookingsHandler,
+  updateBookingHandler,
+  deleteBookingHandler,
 } from '../controllers/bookings.js';
 import { getCurrentUser } from '../controllers/auth.js';
 import { requireApiLogin } from '../middleware/auth.js';
+import { tripAdminApiRouter } from './trip-admin.js';
+
 /**
  * Routes that expose JSON API endpoints.
  *
@@ -20,14 +29,13 @@ import { requireApiLogin } from '../middleware/auth.js';
  * Swagger docs at /api-docs. Add your routes inside your feature set's
  * section below to avoid merge conflicts with teammates.
  */
-import { tripAdminApiRouter } from './trip-admin.js';
 
 const router = Router();
 
 router.use(tripAdminApiRouter);
 
 /* =========================================================================
- * Trains (example)
+ * Trains
  * ========================================================================= */
 
 /**
@@ -117,9 +125,7 @@ router.get('/api/trains', getAllTrains);
 router.get('/api/trains/:id', getTrainById);
 
 /* =========================================================================
- * W04 Feature Set 1: Core Authentication
- * Protected API routes use requireApiLogin() or requireApiRole(role) from
- * src/middleware/auth.js and document the 401/403 responses below.
+ * Feature Set 1: Core Authentication
  * ========================================================================= */
 
 /**
@@ -149,23 +155,179 @@ router.get('/api/trains/:id', getTrainById);
  *           application/json:
  *             schema:
  *               $ref: '#/components/schemas/AuthError'
- *             example: { message: Authentication required }
+ *             example:
+ *               message: Authentication required
  */
 router.get('/api/auth/me', requireApiLogin, getCurrentUser);
 
 /* =========================================================================
  * Feature Set 1: Trips
- * /api/trips, /api/trips/{id}
  * ========================================================================= */
+
+/**
+ * @openapi
+ * components:
+ *   schemas:
+ *     Trip:
+ *       type: object
+ *       properties:
+ *         id:
+ *           type: string
+ *           example: alpine-panorama
+ *         name:
+ *           type: string
+ *           example: Alpine Panorama Express
+ *         description:
+ *           type: string
+ *         region:
+ *           type: string
+ *           example: central
+ *         startStation:
+ *           type: string
+ *           example: nagoya
+ *         endStation:
+ *           type: string
+ *           example: toyama
+ *         duration:
+ *           type: string
+ *           example: 4.5 hours
+ *         distance:
+ *           type: number
+ *           example: 180
+ *         highlights:
+ *           type: array
+ *           items:
+ *             type: string
+ *         bestSeason:
+ *           type: string
+ *           enum: [spring, summer, autumn, winter]
+ *         operatingMonths:
+ *           type: array
+ *           items:
+ *             type: integer
+ *             minimum: 1
+ *             maximum: 12
+ *         imageUrl:
+ *           type: string
+ *           example: /images/routes/alpine-panorama.png
+ *     Error:
+ *       type: object
+ *       properties:
+ *         error:
+ *           type: string
+ */
+
+/**
+ * @openapi
+ * /api/trips:
+ *   get:
+ *     summary: Get all trips
+ *     tags: [Trips]
+ *     responses:
+ *       200:
+ *         description: An object containing the list of trips, sorted by name.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 trips:
+ *                   type: array
+ *                   items:
+ *                     $ref: '#/components/schemas/Trip'
+ *       500:
+ *         description: Server error while fetching trips.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+router.get('/api/trips', getAllTrips);
+
+/**
+ * @openapi
+ * /api/trips/{id}:
+ *   get:
+ *     summary: Get one trip by ID
+ *     tags: [Trips]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         example: alpine-panorama
+ *     responses:
+ *       200:
+ *         description: The requested trip.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Trip'
+ *       404:
+ *         description: Trip not found.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ *       500:
+ *         description: Server error while fetching the trip.
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Error'
+ */
+router.get('/api/trips/:id', getTripById);
 
 /* =========================================================================
  * Feature Set 2: Schedules
- * /api/trips/{id}/schedules, /api/trips/{id}/schedules?month={month}
  * ========================================================================= */
+
+/**
+ * @openapi
+ * /api/trips/{id}/schedules:
+ *   get:
+ *     summary: Get schedules for a trip, optionally filtered by month
+ *     description: >
+ *       Schedules only store days of the week, so the month filter uses the
+ *       trip's operating months. If the trip does not run in the requested
+ *       month, an empty list is returned.
+ *     tags: [Schedules]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         description: The trip's id, like alpine-panorama.
+ *         schema:
+ *           type: string
+ *       - in: query
+ *         name: month
+ *         required: false
+ *         description: Month number, 1 (January) to 12 (December).
+ *         schema:
+ *           type: integer
+ *           minimum: 1
+ *           maximum: 12
+ *     responses:
+ *       200:
+ *         description: Schedules for the trip.
+ *       400:
+ *         description: The month is not a whole number from 1 to 12.
+ *       404:
+ *         description: Trip not found.
+ *       500:
+ *         description: Server error.
+ */
+router.get('/api/trips/:id/schedules', (req, res, next) => {
+  if (req.query.month !== undefined) {
+    return getSchedulesForTripAndMonth(req, res, next);
+  }
+
+  return getSchedulesForTrip(req, res, next);
+});
 
 /* =========================================================================
  * Feature Set 3: Bookings
- * /api/bookings
  * ========================================================================= */
 
 /**
@@ -269,15 +431,6 @@ router.get('/api/bookings', requireApiLogin, getAllBookingsHandler);
  *     responses:
  *       200:
  *         description: Booking updated successfully.
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 message:
- *                   type: string
- *                 booking:
- *                   type: object
  *       400:
  *         description: Invalid update fields or booking data.
  *       401:
@@ -290,9 +443,9 @@ router.get('/api/bookings', requireApiLogin, getAllBookingsHandler);
  *         description: Server error while updating the booking.
  */
 router.patch(
-    '/api/bookings/:id',
-    requireApiLogin,
-    updateBookingHandler
+  '/api/bookings/:id',
+  requireApiLogin,
+  updateBookingHandler
 );
 
 /**
@@ -317,15 +470,6 @@ router.patch(
  *     responses:
  *       200:
  *         description: Booking deleted successfully.
- *         content:
- *           application/json:
- *             schema:
- *               type: object
- *               properties:
- *                 message:
- *                   type: string
- *             example:
- *               message: Booking deleted successfully
  *       401:
  *         description: Authentication required.
  *       403:
@@ -336,18 +480,17 @@ router.patch(
  *         description: Server error while deleting the booking.
  */
 router.delete(
-    '/api/bookings/:id',
-    requireApiLogin,
-    deleteBookingHandler
+  '/api/bookings/:id',
+  requireApiLogin,
+  deleteBookingHandler
 );
+
 /* =========================================================================
  * Feature Set 4: Ticket Classes
- * /api/ticket-classes, /api/ticket-classes?day={day}
  * ========================================================================= */
 
 /* =========================================================================
  * Feature Set 5: Stations
- * /api/stations, /api/stations/{id}
  * ========================================================================= */
 
 /**
@@ -402,6 +545,53 @@ router.get('/api/stations', getAllStations);
  *         description: Server error.
  */
 router.get('/api/stations/:id', getStationById);
+
+/**
+ * @openapi
+ * /api/stations/{id}/trips:
+ *   get:
+ *     summary: Get trips associated with a station
+ *     description: Returns trips that depart from or arrive at the specified station.
+ *     tags: [Stations]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         example: nagoya
+ *     responses:
+ *       200:
+ *         description: Station and associated trips.
+ *       404:
+ *         description: Station not found.
+ *       500:
+ *         description: Server error.
+ */
 router.get('/api/stations/:id/trips', getStationTrips);
+
+/**
+ * @openapi
+ * /api/trips/{id}/stations:
+ *   get:
+ *     summary: Get a trip with its origin and destination stations
+ *     description: Returns a trip together with its starting and ending station details.
+ *     tags: [Trips]
+ *     parameters:
+ *       - in: path
+ *         name: id
+ *         required: true
+ *         schema:
+ *           type: string
+ *         example: alpine-panorama
+ *     responses:
+ *       200:
+ *         description: Trip with its origin and destination stations.
+ *       404:
+ *         description: Trip or station not found.
+ *       500:
+ *         description: Server error.
+ */
 router.get('/api/trips/:id/stations', getTripStations);
+
 export default router;

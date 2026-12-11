@@ -8,7 +8,7 @@ export async function getAllStations({
   filter = {},
   page = 1,
   limit = 10,
-  sort = { name: 1 },
+  sort = { name: 1, _id: 1 },
 } = {}) {
   const skip = (page - 1) * limit;
 
